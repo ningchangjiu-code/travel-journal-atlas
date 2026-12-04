@@ -1,0 +1,1555 @@
+(() => {
+  'use strict';
+
+  const catalog = window.JOURNAL_CATALOG;
+  const model = createJournalModel(catalog);
+  const currentTemplate = () => model.templates.get(doc.templateId);
+  const {numberIn,parseProject} = model;
+  const journalStore = window.JournalStore;
+  const journalId = new URLSearchParams(location.search).get('journal') || journalStore.legacyId;
+  const atlasEditor = /\/journal\.html$/i.test(location.pathname);
+  const $ = (id) => document.getElementById(id);
+  const page = $('page');
+  const viewport = $('viewport');
+  const sheet = $('sheet');
+  const properties = $('properties');
+  const layerList = $('layers');
+  const imageFile = $('image-file');
+  const projectFile = $('project-file');
+  const browse = $('browse');
+  const visibleNodes = new Map();
+  const hitMasks = new Map();
+  let undo = [];
+  let redo = [];
+  const icons = {photo:'▧', stamp:'▧', sticker:'✿', text:'T', paper:'◧', decoration:'✦', checklist:'☑', music:'♫', card:'▤', background:'◫'};
+  const backgroundId = 'background';
+  const maxProjectBytes = 100 * 1024 * 1024;
+  let doc = model.createPage(catalog.templates[0].id);
+  let pageCounter = 0;
+  let activeEntry = {id:'initial',document:doc,undo,redo};
+  let pages = [activeEntry];
+  let initialPage = true;
+  let selected = null;
+  let activeSlot = null;
+  let cropMode = false;
+  let snapEnabled = true;
+  let reorderedLayer = null;
+  const geometry = journalGestures;
+  let zoomMode = 'fit';
+  let scale = 1;
+  let drag = null;
+  let pendingImage = null;
+  let fieldInHistory = null;
+  let draftTimer = null;
+  let revision = 0;
+  let notebook = null;
+  let canSave = false;
+  let draftDirty = false;
+  let pendingDraft = null;
+  let categoryFilter = '';
+  let sourceFilter = '';
+  let styleFilter = '';
+  let searchFilter = '';
+  let assetLimit = 40;
+  let browseMode = 'templates';
+  let nextMaterialId = 0;
+  let galleryObserver = null;
+  let suppressClickUntil = 0;
+  const guideX = element('div','alignment-guide guide-x');
+  const guideY = element('div','alignment-guide guide-y');
+  const selectionBox = element('div','selection-box');
+  for (const [x,y] of [[-1,-1],[1,-1],[-1,1],[1,1]]) {
+    const handle=element('span','resize-handle');
+    handle.dataset.corner=x+','+y;
+    handle.setAttribute('aria-hidden','true');
+    handle.classList.add((x<0?'left':'right')+'-'+(y<0?'top':'bottom'));
+    selectionBox.append(handle);
+  }
+  guideX.hidden = guideY.hidden = selectionBox.hidden = true;
+
+
+  function pageEntry(document, id = 'page-' + Date.now().toString(36) + '-' + (++pageCounter).toString(36)) {
+    return {id,document,undo:[],redo:[]};
+  }
+
+  function activate(entry) {
+    activeEntry = entry;
+    doc = entry.document;
+    undo = entry.undo;
+    redo = entry.redo;
+    selected = null;
+    activeSlot = null;
+    cropMode = false;
+    fieldInHistory = null;
+    zoomMode = 'fit';
+    renderAll();
+    if(!matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      page.parentElement.animate([{opacity:.55,translate:'0 8px'},{opacity:1,translate:'0 0'}],
+        {duration:230,easing:'cubic-bezier(.18,.75,.25,1)'});
+    }
+  }
+
+  function renderPagePicker() {
+    const picker = $('page-picker');
+    picker.replaceChildren(...pages.map((entry,index) => {
+      const name = model.templates.get(entry.document.templateId).name;
+      const option = element('option','',(index + 1) + ' · ' + name);
+      option.value = entry.id;
+      return option;
+    }));
+    picker.value = activeEntry.id;
+    $('page-count').textContent = pages.length + ' 页';
+  }
+
+  function notebookSnapshot() {
+    return {format:'journal-notebook',schemaVersion:1,activeId:activeEntry.id,
+      pages:pages.map(entry => ({id:entry.id,document:entry.document}))};
+  }
+
+  function openProject(data) {
+    if (data?.format !== 'journal-notebook') {
+      const entry = pageEntry(parseProject(data));
+      return {entries:[entry],active:entry};
+    }
+    if (data.schemaVersion !== 1 || !Array.isArray(data.pages) || !data.pages.length || data.pages.length > 250) {
+      throw new Error('请选择有效的手账工程文件');
+    }
+    const ids = new Set();
+    const entries = data.pages.map(item => {
+      if (typeof item?.id !== 'string' || !/^[a-z0-9-]{1,96}$/i.test(item.id) || ids.has(item.id)) {
+        throw new Error('手账本包含无效的页面');
+      }
+      ids.add(item.id);
+      return pageEntry(parseProject(item.document),item.id);
+    });
+    return {entries,active:entries.find(entry => entry.id === data.activeId) ?? entries[0]};
+  }
+
+  function restoreNotebook(project) {
+    pages = project.entries;
+    initialPage = false;
+    activate(project.active);
+  }
+
+  function element(tag, className, text) {
+    const node = document.createElement(tag);
+    if (className) node.className = className;
+    if (text !== undefined) node.textContent = text;
+    return node;
+  }
+
+  function assetUrl(asset) {
+    return catalog.images[asset]?.src ?? asset;
+  }
+
+  function backgroundNode(config) {
+    const variant = config.asset?.startsWith('data:') ? 'custom' : config.asset ? config.variant : 'solid';
+    const node = element('div','page-bg bg-' + variant);
+    node.dataset.layer = backgroundId;
+    node.style.backgroundColor = config.color;
+    if (config.asset) node.style.setProperty('--background-texture','url("' + assetUrl(config.asset) + '")');
+    return node;
+  }
+
+  function bindingNode(style) {
+    const node = element('div','binding' + (style === 'rings' ? ' ring-binding' : ''));
+    const positions = style === 'rings' ? [135,666,1209]
+      : style === 'full' ? Array.from({length:20},(_,i) => 43 + i*71)
+      : [22,115,190,257,325,394,462,530,597,664,731,798,866,933,1000,1068,1136];
+    for (const [index, y] of positions.entries()) {
+      const hole = element('i');
+      hole.style.top = y + 'px';
+      hole.style.left = (style === true && index === 0 ? 28 : 16) + 'px';
+      node.append(hole);
+    }
+    return node;
+  }
+
+  function setGeometry(node, layer) {
+    node.style.left = layer.x + 'px';
+    node.style.top = layer.y + 'px';
+    node.style.width = layer.w + 'px';
+    node.style.height = layer.h + 'px';
+    node.style.transform = 'rotate(' + layer.angle + 'deg)';
+  }
+
+  function imageNode(className, asset) {
+    const img = element('img',className);
+    img.alt = '';
+    img.draggable = false;
+    img.src = assetUrl(asset);
+    return img;
+  }
+
+  function fillPhoto(img, crop, width, height) {
+    if (!img.naturalWidth) return;
+    const factor = Math.max(width / img.naturalWidth, height / img.naturalHeight) * crop.zoom;
+    const w = img.naturalWidth * factor;
+    const h = img.naturalHeight * factor;
+    Object.assign(img.style, {
+      width: w + 'px', height: h + 'px',
+      left: (width - w) * crop.x / 100 + 'px',
+      top: (height - h) * crop.y / 100 + 'px'
+    });
+  }
+
+  function insertPhoto(windowNode,state,width,height,automation = true) {
+    if (!state?.asset) {
+      if (automation) {
+        const place = element('span','photo-placeholder');
+        place.append(element('b','','+'),element('small','','添加照片'));
+        windowNode.append(place);
+      }
+      return;
+    }
+    const img=imageNode('',state.asset);
+    const draw=()=>fillPhoto(img,state.crop,width,height);
+    img.addEventListener('load',draw,{once:true});
+    if(img.complete) draw();
+    windowNode.append(img);
+  }
+
+  function artworkPhoto(layer) {
+    const art=element('div','photo-art frame-artwork');
+    for (const slot of layer.frame.slots) {
+      const [x,y,w,h]=slot.rect;
+      const win=element('div','photo-image artwork-slot');
+      win.dataset.photoSlot=slot.id;
+      Object.assign(win.style,{inset:'auto',left:x*100+'%',top:y*100+'%',width:w*100+'%',height:h*100+'%',
+        maskImage:'url("' + assetUrl(slot.mask) + '")',zIndex:slot.z+1});
+      insertPhoto(win,layer.slotImages?.[slot.id],layer.w*w,layer.h*h);
+      art.append(win);
+    }
+    const overlay=imageNode('frame-overlay',layer.frame.art);
+    art.append(overlay);
+    return art;
+  }
+
+  function photoArt(layer) {
+    if (layer.frame?.variant === 'artwork') return artworkPhoto(layer);
+    const isStamp = layer.type === 'stamp';
+    const variant = isStamp ? 'stamp' : layer.frame.variant;
+    const art = element('div',isStamp ? 'stamp-art' : 'photo-art frame-' + variant);
+    const windowNode = element('div',isStamp ? 'stamp-image' : 'photo-image');
+    const inset = isStamp ? [12,12,12,12] : layer.frame.inset;
+    const edges = inset.map((value,index) => Math.min(value, (index % 2 ? layer.w : layer.h) * .34));
+    windowNode.style.inset = edges.map(value => value + 'px').join(' ');
+    insertPhoto(windowNode,layer,Math.max(1,layer.w-edges[1]-edges[3]),Math.max(1,layer.h-edges[0]-edges[2]),!isStamp);
+    art.append(windowNode);
+    if (isStamp && layer.text) art.append(element('span','stamp-number',layer.text));
+    return art;
+  }
+
+  function paperArt(layer) {
+    const art = element('div','paper-art ' + layer.variant);
+    if (layer.sample) art.style.setProperty('--print-sample','url("' + assetUrl(layer.sample) + '")');
+    if (layer.variant === 'sheet-music') {
+      art.append(element('p','staff-notes','♩     ♪     ♫       ♩     ♬      ♩   ♪'));
+    }
+    if (layer.variant === 'newspaper') {
+      const print = 'A journal of places and passages, with notes collected from the road. ' +
+        'The early hour, a small way south, a handful of spring branches, the quiet of the afternoon. ';
+      art.append(element('p','',print.repeat(3)));
+    }
+    return art;
+  }
+
+  function decorationArt(layer) {
+    const art = element('div','decoration-art ' + layer.variant);
+    const strokeCounts = {rays:3, 'title-stroke':2, postmark:4, mountains:3};
+    if (layer.tone) art.style.setProperty('--component-tone',layer.tone);
+    for (let i = 0; i < (strokeCounts[layer.variant] ?? 0); i++) art.append(element('i'));
+    if (layer.variant === 'journal-lines') art.textContent = '⟶';
+    if (layer.variant === 'daisy') art.textContent = '❀';
+    if (layer.variant === 'sparkle') art.textContent = '✧';
+    return art;
+  }
+
+  function musicArt(layer) {
+    const art = element('div','music-art music-' + (layer.variant || 'olive'));
+    scaleArt(art,layer,438,192);
+    const top = element('div','music-top');
+    const info = element('div','music-info');
+    info.append(element('b','',layer.title),element('span','',layer.artist));
+    const cover = layer.asset ? imageNode('music-cover',layer.asset) : element('span','music-cover cover-empty','♫');
+    top.append(cover,info,element('span','music-heart','♡'));
+    const time = element('div','music-time');
+    for (const value of layer.time ?? ['1:27','3:56']) time.append(element('span','',value));
+    const controls = element('div','music-controls');
+    controls.append(
+      element('span','', '⤨'), element('span','track previous'),
+      element('span','pause',layer.variant === 'lime' ? '▶' : 'Ⅱ'), element('span','track next'), element('span','','⟳')
+    );
+    art.append(top,element('div','music-progress'),time,controls);
+    return art;
+  }
+
+  function checklistArt(layer) {
+    const variant = layer.variant ?? 'spring';
+    const art = element('div','checklist-art checklist-' + variant);
+    scaleArt(art,layer,324,244);
+    const list = element('ul');
+    for (const item of layer.items) {
+      const row = element('li');
+      row.append(element('span','box',item.checked ? '✓' : ''),element('span','check-content',item.text));
+      list.append(row);
+    }
+    if (layer.title) art.append(element('strong','',layer.title));
+    art.append(list);
+    return art;
+  }
+
+  function cardArt(layer) {
+    const art = element('div','card-art card-' + layer.variant + ' tone-' + (layer.tone ?? 'ivory'));
+    const size = Math.round(Math.max(16,Math.min(layer.h * .28,layer.w * .13,58)));
+    art.style.setProperty('--card-title',size + 'px');
+    art.style.setProperty('--line-gap',(layer.lineGap ?? 38)+'px');
+    art.style.setProperty('--line-count',layer.lines ?? 3);
+    if (layer.icon) art.append(element('span','card-icon',layer.icon));
+    if (layer.title) art.append(element('strong','',layer.title));
+    if (layer.text) art.append(element('p','',layer.text));
+    if (layer.lines || ['airmail','bare-lines'].includes(layer.variant)) art.append(element('div','card-rules'));
+    return art;
+  }
+
+  function scaleArt(node,layer,width,height) {
+    node.style.width = width + 'px';
+    node.style.height = height + 'px';
+    node.style.transformOrigin = 'top left';
+    node.style.transform = 'scale(' + layer.w / width + ',' + layer.h / height + ')';
+  }
+
+  function layerNode(layer) {
+    const node = element('div','layer layer-' + layer.type);
+    node.dataset.layer = layer.id;
+    setGeometry(node,layer);
+    if (layer.type === 'text') {
+      node.classList.add(layer.variant);
+      if (layer.variant === 'rules' && !/[\u3400-\u9fff]/.test(layer.text)) node.classList.add('latin');
+      node.style.setProperty('--font-size',layer.fontSize + 'px');
+      node.style.setProperty('--color',layer.color);
+      node.textContent = layer.text;
+      return node;
+    }
+    const renderer = {
+      photo:photoArt, stamp:photoArt, paper:paperArt, decoration:decorationArt,
+      music:musicArt, checklist:checklistArt, card:cardArt, sticker:(item) => imageNode('',item.asset)
+    };
+    node.append(renderer[layer.type](layer));
+    return node;
+  }
+
+  function paint(target, documentModel, track = false) {
+    const template = model.templates.get(documentModel.templateId);
+    target.style.width = template.width + 'px';
+    target.style.height = template.height + 'px';
+    target.style.setProperty('--default-paper','url("' + assetUrl('paper') + '")');
+    const background = backgroundNode(documentModel.background);
+    const nodes = [background];
+    if (track) {
+      visibleNodes.clear();
+      visibleNodes.set(backgroundId,background);
+    }
+    for (const layer of documentModel.layers) {
+      const node = layerNode(layer);
+      node.style.zIndex = nodes.length + 2;
+      if (track) visibleNodes.set(layer.id,node);
+      nodes.push(node);
+    }
+    if (documentModel.background.holes) nodes.push(bindingNode(documentModel.background.holes));
+    target.replaceChildren(...nodes);
+    if (track) target.append(guideX,guideY,selectionBox);
+  }
+
+  function updateNode(id) {
+    const old = visibleNodes.get(id);
+    if (!old) return;
+    const updated = id === backgroundId ? backgroundNode(doc.background) : layerNode(getLayer(id));
+    updated.style.zIndex = old.style.zIndex;
+    updated.classList.toggle('is-selected',selected === id);
+    old.replaceWith(updated);
+    visibleNodes.set(id,updated);
+    if (id === selected) syncSelectionBox();
+  }
+
+  function renderLayers() {
+    const scroll = layerList.scrollTop;
+    const items = [{id:backgroundId,type:'background',name:'手工纸背景'},...doc.layers].reverse();
+    layerList.replaceChildren(...items.map((layer) => {
+      const button = element('button','');
+      button.type = 'button';
+      button.dataset.select = layer.id;
+      button.draggable = layer.id !== backgroundId;
+      button.setAttribute('aria-current',String(layer.id === selected));
+      const icon = element('span','layer-icon',icons[layer.type]);
+      icon.setAttribute('aria-hidden','true');
+      button.append(icon,element('span','',layer.name));
+      return button;
+    }));
+    $('layer-count').textContent = items.length + ' 层';
+    layerList.scrollTop = scroll;
+  }
+
+  function getLayer(id) { return doc.layers.find((layer) => layer.id === id); }
+
+  function selectionStyles() {
+    for (const [id,node] of visibleNodes) node.classList.toggle('is-selected',id === selected);
+    for (const button of layerList.children) button.setAttribute('aria-current',String(button.dataset.select === selected));
+    syncSelectionBox();
+  }
+
+  function select(id, reveal = false, slot = null) {
+    const layer = getLayer(id);
+    const nextSlot = slot ?? (selected === id ? activeSlot : layer?.frame?.slots?.[0]?.id) ?? null;
+    if (selected === id && activeSlot === nextSlot) return;
+    selected = id;
+    activeSlot = nextSlot;
+    cropMode = false;
+    selectionStyles();
+    renderInspector();
+    if (reveal) layerList.querySelector('[aria-current="true"]')?.scrollIntoView({block:'nearest',inline:'nearest'});
+  }
+
+  function renderAll() {
+    if (selected && selected !== backgroundId && !getLayer(selected)) selected = null;
+    if (!selected || !photoState(getLayer(selected),activeSlot)?.asset) cropMode=false;
+    const template = currentTemplate();
+    $('active-template').textContent = template.name;
+    $('canvas-title').textContent = notebook?.title ?? template.name;
+    $('canvas-index').textContent = '第 ' + (pages.indexOf(activeEntry)+1) + ' 页';
+    renderPagePicker();
+    page.setAttribute('aria-label',template.name + '可编辑手账页面');
+    paint(page, doc, true);
+    sizePage();
+    renderLayers();
+    selectionStyles();
+    renderInspector();
+    updateHistory();
+  }
+
+  function remember(before = structuredClone(doc)) {
+    undo.push(before);
+    if (undo.length > 32) undo.shift();
+    redo.length = 0;
+    updateHistory();
+  }
+
+  function updateHistory() {
+    $('undo').disabled = !undo.length;
+    $('redo').disabled = !redo.length;
+  }
+
+  function restoreHistory(from, to) {
+    if (!from.length) return;
+    to.push(doc);
+    doc = from.pop();
+    activeEntry.document = doc;
+    fieldInHistory = null;
+    renderAll();
+    queueDraft();
+  }
+
+  function commit(change, message) {
+    remember();
+    change();
+    fieldInHistory = null;
+    renderAll();
+    queueDraft(message);
+  }
+
+  function inputChange(control, id, change, full = false) {
+    if (fieldInHistory !== control) {
+      remember();
+      fieldInHistory = control;
+    }
+    change();
+    if (full) {
+      paint(page, doc, true);
+      selectionStyles();
+    } else {
+      updateNode(id);
+    }
+    queueDraft();
+  }
+
+  function attachInput(input, listener) {
+    input.addEventListener('input',listener);
+    input.addEventListener('blur',() => {
+      if (fieldInHistory === input) fieldInHistory = null;
+    });
+  }
+
+  function field(label, input) {
+    const wrap = element('label','field');
+    wrap.append(element('span','',label),input);
+    return wrap;
+  }
+
+  function textField(label, layer, key, options = {}) {
+    const input = element(options.multiline ? 'textarea' : 'input');
+    if (!options.multiline) input.type = 'text';
+    input.value = layer[key];
+    input.maxLength = options.maxLength ?? 200;
+    input.dataset.editField = 'true';
+    attachInput(input,() => {
+      inputChange(input,layer.id,() => { layer[key] = input.value; });
+    });
+    return field(label,input);
+  }
+
+  function numericField(label, layer, key, min, max) {
+    const input = element('input');
+    input.type = 'number';
+    input.value = layer[key];
+    input.min = min;
+    input.max = max;
+    input.step = 1;
+    input.addEventListener('change',() => {
+      const value = numberIn(input.valueAsNumber,layer[key],min,max);
+      input.value = value;
+      if (value !== layer[key]) inputChange(input,layer.id,() => {layer[key]=value;});
+    });
+    input.addEventListener('blur',() => {if (fieldInHistory === input) fieldInHistory = null;});
+    return field(label,input);
+  }
+
+  function rangeField(label, layer, key, min, max, step, format, state = layer) {
+    const input = element('input');
+    input.type = 'range';
+    input.min = min;
+    input.max = max;
+    input.step = step;
+    input.value = state.crop[key];
+    const header = element('span','range-header');
+    const output = element('span','',format(Number(input.value)));
+    header.append(element('span','',label),output);
+    const wrap = element('label','range');
+    wrap.append(header,input);
+    attachInput(input,() => {
+      const value = Number(input.value);
+      output.textContent = format(value);
+      inputChange(input,layer.id,() => {state.crop[key] = value;});
+    });
+    return wrap;
+  }
+
+  function colorField(label, data, id, full = false) {
+    const input = element('input');
+    input.type = 'color';
+    input.value = data.color;
+    attachInput(input,() => inputChange(input,id,() => {data.color = input.value;},full));
+    return field(label,input);
+  }
+
+  function button(label, action, className = '') {
+    const node = element('button','control-button ' + className,label);
+    node.type = 'button';
+    node.addEventListener('click',action);
+    return node;
+  }
+
+  function checker() {
+    const input = element('input');
+    input.type = 'checkbox';
+    return input;
+  }
+
+  function photoState(layer,slotId) {
+    if (!layer) return null;
+    if (!layer.frame?.slots) return layer;
+    return layer.slotImages?.[slotId ?? layer.frame.slots[0]?.id] ?? null;
+  }
+
+  function requestImage(id,slotId=null) {
+    const layer=getLayer(id);
+    const slot=slotId ?? (id===selected ? activeSlot : null) ?? layer?.frame?.slots?.[0]?.id;
+    pendingImage = {id,slot,model:doc};
+    imageFile.value = '';
+    imageFile.click();
+  }
+
+  function toggleCrop() {
+    const layer=getLayer(selected);
+    if (!photoState(layer,activeSlot)?.asset) return;
+    cropMode=!cropMode;
+    selectionStyles();
+    renderInspector();
+    if (cropMode) setMobilePanel(null);
+    report(cropMode?'拖动照片调整取景，双指可缩放照片':'照片裁切已关闭');
+  }
+
+  function photoControls(layer,state) {
+    const controls = element('fieldset','crop-fields');
+    controls.append(element('legend','','照片裁切'),
+      rangeField('水平位置',layer,'x',0,100,1,value=>Math.round(value)+'%',state),
+      rangeField('垂直位置',layer,'y',0,100,1,value=>Math.round(value)+'%',state),
+      rangeField('缩放',layer,'zoom',1,3,.05,value=>Math.round(value*100)+'%',state));
+    return controls;
+  }
+
+  function checklistControls(layer) {
+    const box = element('div','check-fields');
+    for (const [index,item] of layer.items.entries()) {
+      const row = element('div','check-row');
+      const check = checker();
+      check.checked = item.checked;
+      check.setAttribute('aria-label','勾选第 ' + (index + 1) + ' 项');
+      check.addEventListener('change',() => {
+        inputChange(check,layer.id,() => { item.checked = check.checked; });
+      });
+      const input = element('input');
+      input.type = 'text';
+      input.maxLength = 80;
+      input.value = item.text;
+      input.setAttribute('aria-label','清单第 ' + (index + 1) + ' 项');
+      attachInput(input,() => {
+        inputChange(input,layer.id,() => { item.text = input.value; });
+      });
+      row.append(check,input);
+      box.append(row);
+    }
+    return box;
+  }
+
+  function moveOrder(id, delta) {
+    const index = doc.layers.findIndex((layer) => layer.id === id);
+    const target = index + delta;
+    if (index < 0 || target < 0 || target >= doc.layers.length || !delta) return;
+    commit(() => {
+      const [layer] = doc.layers.splice(index,1);
+      doc.layers.splice(target,0,layer);
+    });
+  }
+
+  function newLayerId() {
+    let id;
+    do {
+      id='added-'+Date.now().toString(36)+'-'+(++nextMaterialId).toString(36);
+    } while(getLayer(id));
+    return id;
+  }
+
+  function duplicateLayer() {
+    const label=getLayer(selected);
+    if(!label || doc.layers.length>=500)return;
+    commit(()=>{
+      const copy=structuredClone(label);
+      if(!copy.copyOf && !copy.id.startsWith('added-'))copy.copyOf=copy.id;
+      copy.id=newLayerId();
+      copy.x+=22;
+      copy.y+=22;
+      doc.layers.splice(doc.layers.indexOf(label)+1,0,copy);
+      selected=copy.id;
+      cropMode=false;
+    },'已复制图层');
+  }
+
+  function deleteSelected() {
+    const layer = getLayer(selected);
+    if (!layer) return;
+    commit(() => {
+      doc.layers = doc.layers.filter((item) => item.id !== layer.id);
+      selected = null;
+    },'已删除「' + layer.name + '」');
+  }
+
+  function renderInspector() {
+    if (!selected) {
+      properties.replaceChildren(element('p','hint','点击画布或左侧图层进行编辑。双击照片可替换，拖动图层可移动。'));
+      return;
+    }
+    if (selected === backgroundId) {
+      const config = doc.background;
+      const check = checker();
+      check.checked = Boolean(config.holes);
+      check.addEventListener('change',() => inputChange(check,backgroundId,() => {config.holes=check.checked ? (currentTemplate().background.holes || true) : false;},true));
+      const label = element('label','toggle-field');
+      label.append(check,element('span','','显示打孔'));
+      properties.replaceChildren(element('p','selection-name','手工纸背景'),
+        button('更换背景图片',() => requestImage(backgroundId),'primary'),
+        button('只使用底色',() => commit(() => {config.asset = null;})),
+        button('恢复模板背景',() => commit(() => {doc.background = model.createPage(doc.templateId).background;})),
+        colorField('纸张底色',config,backgroundId),label);
+      return;
+    }
+    const layer = getLayer(selected);
+    if (!layer) return;
+    const controls = [element('p','selection-name',layer.name)];
+    if (layer.type === 'text') {
+      controls.push(textField('文字内容',layer,'text',{multiline:true,maxLength:800}),
+        numericField('字号',layer,'fontSize',10,240),colorField('文字颜色',layer,layer.id));
+    }
+    if (layer.type === 'photo' || layer.type === 'stamp') {
+      const state=photoState(layer,activeSlot);
+      if (layer.frame?.slots?.length > 1) {
+        const picker=element('select','slot-picker');
+        picker.setAttribute('aria-label','照片槽位');
+        layer.frame.slots.forEach((slot,index)=>{
+          const option=element('option','','照片 '+(index+1)+(layer.slotImages?.[slot.id]?.asset?' · 已填入':''));
+          option.value=slot.id;
+          picker.append(option);
+        });
+        picker.value=activeSlot ?? layer.frame.slots[0].id;
+        picker.addEventListener('change',()=>{
+          activeSlot=picker.value;
+          cropMode=false;
+          selectionStyles();
+          renderInspector();
+        });
+        controls.push(field('照片槽位',picker));
+      }
+      controls.push(button(state?.asset ? '替换照片' : '添加照片',() => requestImage(layer.id),'primary'));
+      if (state?.asset) controls.push(button(cropMode?'结束画布裁切':'在画布上裁切',toggleCrop),photoControls(layer,state));
+      if (layer.type === 'photo' && state?.asset) controls.push(button('清空照片',() => commit(() => {
+        if(layer.frame?.slots) delete layer.slotImages[activeSlot ?? layer.frame.slots[0].id];
+        else {
+          layer.asset=null;
+          layer.crop={x:50,y:50,zoom:1};
+        }
+        cropMode=false;
+      },'已清空照片')));
+      if (layer.type === 'stamp') controls.push(textField('邮票数字',layer,'text',{maxLength:12}));
+    }
+    if (layer.type === 'music') {
+      controls.push(textField('歌曲名称',layer,'title'),textField('歌手',layer,'artist'),
+        button('替换音乐封面',() => requestImage(layer.id)));
+    }
+    if (layer.type === 'card') controls.push(textField('卡片标题',layer,'title'),textField('卡片正文',layer,'text',{multiline:true,maxLength:800}));
+    if (layer.type === 'checklist') {
+      controls.push(textField('清单标题',layer,'title'),checklistControls(layer));
+    }
+    const geometry = element('div','geometry');
+    geometry.append(
+      numericField('横向位置',layer,'x',-currentTemplate().width,currentTemplate().width * 2),
+      numericField('纵向位置',layer,'y',-currentTemplate().height,currentTemplate().height * 2),
+      numericField('宽度',layer,'w',layer.type === 'photo' ? 40 : 1,currentTemplate().width * 2),
+      numericField('高度',layer,'h',layer.type === 'photo' ? 40 : 1,currentTemplate().height * 2),
+      numericField('旋转角度',layer,'angle',-360,360)
+    );
+    const order = element('div','layer-actions');
+    const index = doc.layers.indexOf(layer);
+    const back = button('下移一层',() => moveOrder(layer.id,-1));
+    const front = button('上移一层',() => moveOrder(layer.id,1));
+    back.disabled = index === 0;
+    front.disabled = index === doc.layers.length - 1;
+    const duplicate=button('复制图层',duplicateLayer);
+    const toFront=button('移到最前',()=>moveOrder(layer.id,doc.layers.length-1-index));
+    toFront.disabled=front.disabled;
+    order.append(back,front,duplicate,toFront,button('删除图层',deleteSelected,'danger'));
+    properties.replaceChildren(...controls,geometry,order);
+  }
+
+  function report(message) { $('status').textContent = message; }
+
+  function fitScale() {
+    const css = getComputedStyle(viewport);
+    const availableW = viewport.clientWidth - parseFloat(css.paddingLeft) - parseFloat(css.paddingRight);
+    const availableH = viewport.clientHeight - parseFloat(css.paddingTop) - parseFloat(css.paddingBottom);
+    return Math.max(.08,Math.min(availableW / currentTemplate().width,availableH / currentTemplate().height,1));
+  }
+
+  function sizePage() {
+    scale = zoomMode === 'fit' ? fitScale() : zoomMode;
+    page.style.transform = 'scale(' + scale + ')';
+    sheet.style.width = Math.ceil(currentTemplate().width * scale) + 'px';
+    sheet.style.height = Math.ceil(currentTemplate().height * scale) + 'px';
+    page.style.setProperty('--handle-size',((matchMedia('(max-width: 760px)').matches?24:14)/scale)+'px');
+    page.style.setProperty('--edit-stroke',(1.25/scale)+'px');
+    $('fit').textContent = Math.round(scale * 100) + '%';
+  }
+
+  function syncSelectionBox() {
+    const layer=getLayer(selected);
+    selectionBox.hidden=!layer;
+    selectionBox.classList.toggle('is-cropping',cropMode);
+    page.classList.toggle('is-cropping',cropMode);
+    $('mobile-adjust').setAttribute('aria-pressed',String(Boolean(selected)));
+    $('crop-finish').hidden=!cropMode;
+    if(layer)setGeometry(selectionBox,layer);
+  }
+
+  function stickerHit(layer,node,event) {
+    const img = node.querySelector('img');
+    if (!img?.complete || !img.naturalWidth) return true;
+    const asset = layer.asset;
+    if (!hitMasks.has(asset)) {
+      try {
+        const canvas = element('canvas');
+        const ratio=Math.min(1,192/Math.max(img.naturalWidth,img.naturalHeight));
+        canvas.width=Math.max(1,Math.round(img.naturalWidth*ratio));
+        canvas.height=Math.max(1,Math.round(img.naturalHeight*ratio));
+        const ctx = canvas.getContext('2d',{willReadFrequently:true});
+        ctx.drawImage(img,0,0,canvas.width,canvas.height);
+        hitMasks.set(asset,ctx.getImageData(0,0,canvas.width,canvas.height));
+      } catch {
+        hitMasks.set(asset,null);
+      }
+    }
+    const data = hitMasks.get(asset);
+    if (!data) return true;
+    const rect = page.getBoundingClientRect();
+    const x = (event.clientX - rect.left) / scale - layer.x - layer.w / 2;
+    const y = (event.clientY - rect.top) / scale - layer.y - layer.h / 2;
+    const cos = Math.cos(-layer.angle * Math.PI / 180);
+    const sin = Math.sin(-layer.angle * Math.PI / 180);
+    const column = Math.floor(((x * cos - y * sin) / layer.w + .5) * data.width);
+    const row = Math.floor(((x * sin + y * cos) / layer.h + .5) * data.height);
+    return column >= 0 && column < data.width && row >= 0 && row < data.height
+      && data.data[(row * data.width + column) * 4 + 3] > 22;
+  }
+
+  function layerAt(event) {
+    for (const hit of document.elementsFromPoint(event.clientX,event.clientY)) {
+      const node = hit.closest('[data-layer]');
+      if (!node || !page.contains(node)) continue;
+      const id = node.dataset.layer;
+      const layer = getLayer(id);
+      if (layer?.type === 'sticker' && !stickerHit(layer,node,event)) continue;
+      return id;
+    }
+    return null;
+  }
+
+  function pointOnPage(event) {
+    const rect=page.getBoundingClientRect();
+    return geometry.point((event.clientX-rect.left)/scale,(event.clientY-rect.top)/scale);
+  }
+
+  function visualCropTarget(layer,slot) {
+    const node=visibleNodes.get(layer.id);
+    const win=[...node.querySelectorAll('.photo-image,.stamp-image')]
+      .find(part=>!layer.frame?.slots || part.dataset.photoSlot===(slot ?? layer.frame.slots[0].id));
+    const img=win?.querySelector('img');
+    if(!img?.naturalWidth)return null;
+    return {win,img,w:win.offsetWidth,h:win.offsetHeight,nw:img.naturalWidth,nh:img.naturalHeight};
+  }
+
+  function guideLine(node,position,field) {
+    node.hidden=position===undefined;
+    if(position!==undefined)node.style[field]=position+'px';
+  }
+
+  function beginInteraction(event) {
+    if (event.button !== 0) return;
+    const position=pointOnPage(event);
+    if (drag) {
+      if (event.pointerType !== 'touch' || drag.pointerType !== 'touch' || drag.points.size!==1) return;
+      drag.points.set(event.pointerId,position);
+      drag.phasePoints=[...drag.points.values()];
+      drag.phaseOrigin=geometry.copy(drag.layer);
+      if(drag.crop) drag.phaseCrop={...drag.crop.state.crop};
+      drag.mode=drag.crop?'crop-pinch':'pinch';
+      for(const id of drag.points.keys()) {
+        try { page.setPointerCapture(id); } catch {}
+      }
+      return;
+    }
+    const handle=event.target.closest('[data-corner]');
+    const slot=event.target.closest('[data-photo-slot]')?.dataset.photoSlot;
+    const id=handle?selected:layerAt(event);
+    if (id!==selected || (slot && slot!==activeSlot)) select(id,false,slot);
+    const layer=getLayer(id);
+    if(!layer)return;
+    const art=cropMode?visualCropTarget(layer,activeSlot):null;
+    const state=art?photoState(layer,activeSlot):null;
+    const crop=state?{...art,state,origin:{...state.crop}}:null;
+    const template=currentTemplate();
+    drag={layer,id,pointerType:event.pointerType,points:new Map([[event.pointerId,position]]),
+      phasePoints:[position],origin:geometry.copy(layer),phaseOrigin:geometry.copy(layer),crop,
+      font:layer.type==='text'?layer.fontSize:null,
+      mode:crop?'crop':handle?'resize':'move',corner:handle?.dataset.corner.split(',').map(Number),
+      guides:geometry.targets(doc.layers,id,template.width,template.height),moved:false,before:null,
+      limits:geometry.scaleLimits(layer,template.width,template.height)};
+  }
+
+  function updateGesture(event) {
+    if(!drag?.points.has(event.pointerId))return;
+    const current=pointOnPage(event);
+    drag.points.set(event.pointerId,current);
+    const [first,second]=drag.phasePoints;
+    const [a,b]=drag.points.values();
+    const delta=geometry.minus(a,first);
+    if(!drag.moved && geometry.length(delta)*scale<4 && !b)return;
+    if(!drag.moved) {
+      drag.moved=true;
+      drag.before=structuredClone(doc);
+      visibleNodes.get(drag.id)?.classList.add('is-dragging');
+      selectionBox.classList.add('is-working');
+      try { page.setPointerCapture(event.pointerId); } catch {}
+    }
+    if (drag.crop) {
+      const {state,img,w,h,nw,nh}=drag.crop;
+      const old=drag.phaseCrop ?? drag.crop.origin;
+      const local=geometry.turn(delta,-drag.layer.angle);
+      const zoom=b?geometry.limit(old.zoom*geometry.length(geometry.minus(b,a))/Math.max(1,geometry.length(geometry.minus(second,first))),1,3):old.zoom;
+      state.crop=geometry.cropOffset(old,b?geometry.point(0,0):local,w,h,nw,nh,zoom);
+      fillPhoto(img,state.crop,w,h);
+      return;
+    }
+    let result;
+    if(b) {
+      result=geometry.pinch(drag.phaseOrigin,first,second,a,b,drag.limits);
+    } else if(drag.mode==='resize') {
+      result=geometry.scaleFromCorner(drag.phaseOrigin,first,a,...drag.corner,drag.limits);
+    } else {
+      result={...drag.phaseOrigin,x:drag.phaseOrigin.x+delta.x,y:drag.phaseOrigin.y+delta.y};
+      if(snapEnabled && !event.altKey) {
+        const aligned=geometry.snap(result,drag.guides,6/scale,drag.held);
+        result=aligned.layer;
+        drag.held=aligned;
+        guideLine(guideX,aligned.x?.target,'left');
+        guideLine(guideY,aligned.y?.target,'top');
+      }
+    }
+    const t=currentTemplate();
+    const adjusted=geometry.keepVisible(result,t.width,t.height,.25);
+    Object.assign(drag.layer,adjusted);
+    if(drag.font!==null && drag.mode!=='move')drag.layer.fontSize=geometry.limit(drag.font*drag.layer.w/drag.origin.w,10,240);
+    if(drag.mode==='move') {
+      setGeometry(visibleNodes.get(drag.id),drag.layer);
+    } else {
+      const {origin,layer}=drag;
+      const node=visibleNodes.get(drag.id);
+      node.style.left=layer.x+(layer.w-origin.w)/2+'px';
+      node.style.top=layer.y+(layer.h-origin.h)/2+'px';
+      node.style.transform='rotate('+layer.angle+'deg) scale('+layer.w/origin.w+','+layer.h/origin.h+')';
+    }
+    syncSelectionBox();
+  }
+
+  function endInteraction(event,cancelled=false) {
+    if(!drag?.points.has(event.pointerId))return;
+    const finished=drag;
+    drag=null;
+    guideX.hidden=guideY.hidden=true;
+    selectionBox.classList.remove('is-working');
+    if(!finished.moved)return;
+    suppressClickUntil=performance.now()+130;
+    const {layer,origin,crop,id}=finished;
+    visibleNodes.get(id)?.classList.remove('is-dragging');
+    if(cancelled) {
+      Object.assign(layer,origin);
+      if(finished.font!==null)layer.fontSize=finished.font;
+      if(crop)crop.state.crop=crop.origin;
+      updateNode(id);
+      return;
+    }
+    const t=currentTemplate();
+    const lastPosition={x:layer.x,y:layer.y};
+    if(!crop){
+      const settled=geometry.keepVisible(layer,t.width,t.height);
+      Object.assign(layer,settled);
+    }
+    updateNode(id);
+    if(!crop && (lastPosition.x!==layer.x || lastPosition.y!==layer.y) &&
+      !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      visibleNodes.get(id).animate(
+        [{left:lastPosition.x+'px',top:lastPosition.y+'px'},{left:layer.x+'px',top:layer.y+'px'}],
+        {duration:210,easing:'cubic-bezier(.16,1.25,.55,1)'});
+    }
+    if ((crop && Object.keys(crop.origin).some(key=>crop.state.crop[key]!==crop.origin[key]))
+      || (!crop && Object.keys(origin).some(key=>layer[key]!==origin[key]))) {
+      remember(finished.before);
+      renderInspector();
+      queueDraft(crop?'照片裁切已保存':'图层位置已保存');
+    }
+  }
+
+  page.addEventListener('pointerdown',beginInteraction);
+  window.addEventListener('pointermove',updateGesture);
+  window.addEventListener('pointerup',endInteraction);
+  window.addEventListener('pointercancel',event=>endInteraction(event,true));
+  page.addEventListener('click',(event) => {
+    if (performance.now()<suppressClickUntil) return;
+    const placeholder = event.target.closest('.photo-placeholder');
+    const id = placeholder?.closest('[data-layer]')?.dataset.layer;
+    const slot=placeholder?.closest('[data-photo-slot]')?.dataset.photoSlot;
+    if(id && layerAt(event)===id && !photoState(getLayer(id),slot)?.asset) requestImage(id,slot);
+  });
+  page.addEventListener('dblclick',(event) => {
+    const id = layerAt(event);
+    const layer = getLayer(id);
+    if (!layer) return;
+    select(id);
+    if (layer.type === 'photo' || layer.type === 'stamp') {
+      if(!cropMode) requestImage(id,event.target.closest('[data-photo-slot]')?.dataset.photoSlot);
+    } else {
+      setMobilePanel('adjust');
+      properties.querySelector('[data-edit-field]')?.focus({preventScroll:true});
+    }
+  });
+  layerList.addEventListener('click',(event) => {
+    const id = event.target.closest('[data-select]')?.dataset.select;
+    if (id) {
+      select(id);
+      if (matchMedia('(max-width: 760px)').matches) setMobilePanel('adjust');
+    }
+  });
+  layerList.addEventListener('dragstart',event=>{
+    const row=event.target.closest('[data-select]');
+    if(!row?.draggable)return;
+    reorderedLayer=row.dataset.select;
+    event.dataTransfer.setData('text/plain',reorderedLayer);
+    event.dataTransfer.effectAllowed='move';
+  });
+  layerList.addEventListener('dragover',event=>{
+    const row=event.target.closest('[data-select]');
+    if(reorderedLayer && row?.draggable) event.preventDefault();
+  });
+  layerList.addEventListener('drop',event=>{
+    const target=event.target.closest('[data-select]');
+    if(!reorderedLayer || !target?.draggable)return;
+    event.preventDefault();
+    const from=doc.layers.findIndex(layer=>layer.id===reorderedLayer);
+    const to=doc.layers.findIndex(layer=>layer.id===target.dataset.select);
+    moveOrder(reorderedLayer,to-from);
+    reorderedLayer=null;
+  });
+  layerList.addEventListener('dragend',()=>{reorderedLayer=null;});
+
+  function queueDraft(message) {
+    revision++;
+    initialPage = false;
+    draftDirty = true;
+    report(message ?? '保存中…');
+    if (!canSave) {
+      report(message ?? '可保存为工程文件');
+      return;
+    }
+    clearTimeout(draftTimer);
+    draftTimer = setTimeout(() => flushDraft(message), 180);
+  }
+
+  function flushDraft(message) {
+    clearTimeout(draftTimer);
+    if (!canSave || !draftDirty) return pendingDraft ?? Promise.resolve(true);
+    const savedRevision = revision;
+    draftDirty = false;
+    const failed = () => {
+      if (savedRevision === revision) {
+        draftDirty = true;
+        report('草稿未保存，请导出工程文件');
+      }
+      return false;
+    };
+    try {
+      const write = journalStore.save(journalId, notebookSnapshot(), {placeName: notebook?.placeName}).then(snapshot => {
+        if (!snapshot) return failed();
+        if (savedRevision === revision && !message) report('草稿已保存');
+        return true;
+      }, failed);
+      pendingDraft = write;
+      void write.then(() => { if (pendingDraft === write) pendingDraft = null; });
+      return write;
+    } catch {
+      return Promise.resolve(failed());
+    }
+  }
+
+  async function prepareTravelPage(seed) {
+    const templateId = model.templates.has(seed.templateId) ? seed.templateId : 'botany-travel';
+    const page = model.createPage(templateId);
+    const title = notebook.title;
+    const heading = page.layers.find(layer => layer.id === 'heading' || layer.variant === 'headline');
+    const body = page.layers.find(layer => layer.id === 'notes' || layer.variant === 'entry' || layer.variant === 'rules');
+    const date = page.layers.find(layer => layer.id === 'subheading');
+    const ticket = page.layers.find(layer => layer.id === 'coast-title');
+    const postcard = page.layers.find(layer => layer.id === 'coast-airmail');
+    if (heading) {
+      heading.text = title;
+      const columns = [...title].reduce((count, character) => count + (/[^\u0000-\u00ff]/.test(character) ? 1 : .56), 0);
+      heading.fontSize = Math.max(10, Math.min(heading.fontSize, Math.floor((heading.w - 8) / columns)));
+    } else if (ticket) {
+      ticket.title = title;
+      ticket.text = notebook.date;
+    }
+    if (date && notebook.date) date.text = notebook.date;
+    if (body) body.text = [!date ? notebook.date : '', seed.story].filter(Boolean).join('\n\n');
+    else if (postcard) postcard.text = seed.story;
+
+    const frame = page.layers.find(layer => layer.type === 'photo');
+    let photoSkipped = false;
+    if (seed.photo && frame) {
+      try {
+        const knownImage = Object.entries(catalog.images).find(([, image]) =>
+          !image.src.startsWith('data:') && new URL(image.src, document.baseURI).href === seed.photo);
+        const asset = knownImage?.[0] ?? await resizedImage(seed.photo, /^https?:/.test(seed.photo));
+        const slot = frame.frame?.slots?.[0];
+        if (slot) frame.slotImages = {[slot.id]:{asset,crop:{x:50,y:50,zoom:1}}};
+        else frame.asset = asset;
+      } catch {
+        photoSkipped = true;
+      }
+    }
+    return {page, photoSkipped};
+  }
+
+  function showTravelContext(metadata) {
+    notebook = metadata;
+    if (atlasEditor) {
+      const link = $('atlas-return');
+      link.hidden = false;
+      document.querySelector('.brand-label').textContent = '旅途手记';
+      if (metadata?.placeId) link.href = 'index.html?place=' + encodeURIComponent(metadata.placeId);
+      if (metadata?.placeName) link.setAttribute('aria-label', '回到地图上的' + metadata.placeName);
+    }
+    const context = $('travel-context');
+    const save = $('save-travel-journal');
+    if (save) save.hidden = !metadata?.placeId;
+    const renamePlace = $('rename-travel-place');
+    if (renamePlace) renamePlace.hidden = !metadata?.location;
+    const info = [metadata?.placeName, metadata?.location?.region, metadata?.date].filter(Boolean);
+    if (info.length) {
+      context.textContent = info.join(' · ');
+      context.hidden = false;
+    }
+    if (atlasEditor) document.title = (metadata?.title ?? '手账工坊') + ' · 旅途手记';
+  }
+
+  async function startDraft() {
+    const loadingParts = [document.querySelector('.workspace'), document.querySelector('.mobile-dock'),
+      document.querySelector('.actions'), document.querySelector('.history')];
+    loadingParts.forEach(node => { node.inert = true; });
+    report('正在打开手账…');
+    const legacy = journalId === journalStore.legacyId;
+    showTravelContext(null);
+    let chooseTemplate = false;
+    try {
+      const record = await journalStore.get(journalId);
+      canSave = legacy || Boolean(record);
+      if (!legacy && !record) {
+        report('当前浏览器找不到这本手账');
+        return;
+      }
+      if (!legacy) showTravelContext(record.metadata);
+      if (record?.snapshot) {
+        restoreNotebook(openProject(record.snapshot));
+        report('已恢复手账草稿');
+      } else if (record?.seed) {
+        const {page, photoSkipped} = await prepareTravelPage(record.seed);
+        const entry = pageEntry(page);
+        restoreNotebook({entries:[entry],active:entry});
+        const draft = await journalStore.save(journalId, notebookSnapshot(), {initialize:true});
+        if (draft) restoreNotebook(openProject(draft));
+        else throw new Error('手账未能自动保存');
+        report(photoSkipped ? '可从相框替换旅行照片' : '已创建手账，编辑会自动保存');
+      } else {
+        report('选择模板开始制作');
+        chooseTemplate = true;
+      }
+    } catch {
+      report(canSave ? '手账读取遇到问题，可导出工程文件' : '此处暂时无法使用草稿，可导出工程文件');
+      chooseTemplate = legacy;
+    } finally {
+      loadingParts.forEach(node => { node.inert = false; });
+      if (chooseTemplate) openBrowser('templates');
+    }
+  }
+
+  async function resizedImage(url, useCors = false) {
+    const img = element('img');
+    if (useCors) img.crossOrigin = 'anonymous';
+    img.src = url;
+    await img.decode();
+    const ratio = Math.min(1,2048 / Math.max(img.naturalWidth,img.naturalHeight));
+    const canvas = element('canvas');
+    canvas.width = Math.max(1,Math.round(img.naturalWidth * ratio));
+    canvas.height = Math.max(1,Math.round(img.naturalHeight * ratio));
+    const ctx = canvas.getContext('2d');
+    ctx.drawImage(img,0,0,canvas.width,canvas.height);
+    return canvas.toDataURL('image/webp',.90);
+  }
+
+  async function photoData(file) {
+    if (file.size > 30 * 1024 * 1024) throw new Error('请选择 30 MB 以内的照片');
+    const url = URL.createObjectURL(file);
+    try {
+      return await resizedImage(url);
+    } catch {
+      throw new Error('照片无法读取，请试用 JPG、PNG 或 WebP');
+    } finally {
+      URL.revokeObjectURL(url);
+    }
+  }
+
+  imageFile.addEventListener('change',async () => {
+    const request = pendingImage;
+    const [file] = imageFile.files;
+    pendingImage = null;
+    if (!file || !request) return;
+    try {
+      const asset = await photoData(file);
+      if (doc !== request.model) return;
+      const item = request.id === backgroundId ? doc.background : getLayer(request.id);
+      if (!item) return;
+      commit(() => {
+        if (item.frame?.slots) {
+          item.slotImages ??= {};
+          item.slotImages[request.slot] = {asset,crop:{x:50,y:50,zoom:1}};
+        } else {
+          item.asset = asset;
+          if (item.crop) item.crop = {x:50,y:50,zoom:1};
+        }
+      },request.id === backgroundId ? '背景已更换' : '照片已替换');
+    } catch (error) {
+      report(error.message);
+    }
+  });
+
+  function useTemplate(template) {
+    if (!initialPage && pages.length >= 250) {
+      browse.close();
+      report('当前手账本已达到页面数量上限');
+      return;
+    }
+    const entry = pageEntry(model.createPage(template.id));
+    if (initialPage) pages = [entry];
+    else pages.push(entry);
+    activate(entry);
+    queueDraft('已新建「' + template.name + '」');
+    browse.close();
+  }
+
+  function addMaterial(asset) {
+    if (asset.type !== 'background' && doc.layers.length >= 500) {
+      browse.close();
+      report('当前页已达到图层数量上限');
+      return;
+    }
+    const id=newLayerId();
+    cropMode=false;
+    if (asset.type === 'background') {
+      commit(() => {
+        doc.background = model.backgroundFor(asset.id,doc.background.holes);
+        selected = backgroundId;
+      },'已更换背景');
+    } else {
+      const template = currentTemplate();
+      commit(() => {
+        doc.layers.push(model.materialLayer(asset.id,template.width,template.height,id));
+        selected = id;
+      },'已添加「' + asset.name + '」');
+      layerList.querySelector('[aria-current="true"]')?.scrollIntoView({block:'nearest',inline:'nearest'});
+    }
+    browse.close();
+  }
+
+  function matchesQuery(parts) {
+    return parts.join(' ').toLocaleLowerCase().includes(searchFilter.trim().toLocaleLowerCase());
+  }
+
+  function templateTiles() {
+    const grid = element('div','template-grid');
+    for (const template of catalog.templates) {
+      if (styleFilter && !template.styles.includes(styleFilter)) continue;
+      if (!matchesQuery([template.name,template.description,...template.styles])) continue;
+      const tile = element('article','template-tile');
+      tile.dataset.template = template.id;
+      const cover = element('button','gallery-cover');
+      cover.type='button';
+      cover.setAttribute('aria-label','放大预览 · '+template.name);
+      cover.addEventListener('click',()=>showTemplateDetail(template));
+      const composition = element('div','page gallery-page');
+      paint(composition,model.createPreview(template.id));
+      cover.append(composition);
+      galleryObserver.observe(cover);
+      const info = element('div','tile-meta');
+      const heading=element('div','tile-heading');
+      heading.append(element('h3','',template.name),element('small','',template.styles[0]));
+      const apply = button('使用模板',() => useTemplate(template),'primary');
+      apply.setAttribute('aria-label','使用模板 · ' + template.name);
+      info.append(heading,apply);
+      tile.append(cover,info);
+      grid.append(tile);
+    }
+    return grid.children.length?grid:element('p','browse-empty','没有匹配的模板');
+  }
+
+  function showTemplateDetail(template) {
+    const detail=element('div','template-detail');
+    detail.dataset.template=template.id;
+    const cover=element('div','gallery-cover');
+    const composed=element('div','page gallery-page');
+    paint(composed,model.createPreview(template.id));
+    cover.append(composed);
+    galleryObserver.observe(cover);
+    const info=element('div','detail-copy');
+    const apply=button('使用模板',()=>useTemplate(template),'primary');
+    apply.setAttribute('aria-label','使用模板 · '+template.name);
+    info.append(button('返回模板列表',()=>showTiles()),element('h3','',template.name),
+      element('p','',template.description),element('p','detail-tags',template.styles.join(' · ')),apply);
+    detail.append(cover,info);
+    $('browse-content').replaceChildren(detail);
+    $('browse-content').scrollTop=0;
+    info.querySelector('button').focus();
+  }
+
+  function option(id,name) {
+    const item=element('option','',name);
+    item.value=id;
+    return item;
+  }
+
+  function filters() {
+    const strip=$('asset-filters');
+    const isAssets=browseMode==='assets';
+    const top=element('div','filter-top');
+    const search=element('input','collection-search');
+    search.type='search';
+    search.placeholder=isAssets?'搜索素材名称、风格':'搜索模板名称、风格';
+    search.setAttribute('aria-label',isAssets?'搜索素材':'搜索模板');
+    search.value=searchFilter;
+    search.addEventListener('input',()=>{searchFilter=search.value;assetLimit=40;showTiles();});
+    const styles=element('select','collection-select');
+    styles.setAttribute('aria-label','素材风格');
+    styles.append(option('','全部风格'));
+    for(const style of catalog.styles ?? [])styles.append(option(style,style));
+    styles.value=styleFilter;
+    styles.addEventListener('change',()=>{styleFilter=styles.value;assetLimit=40;showTiles();});
+    top.append(search,styles);
+    if (isAssets) {
+      const sources=element('select','collection-select');
+      sources.setAttribute('aria-label','来源模板');
+      sources.append(option('','全部来源'));
+      for(const template of catalog.templates)sources.append(option(template.id,template.name));
+      sources.value=sourceFilter;
+      sources.addEventListener('change',()=>{sourceFilter=sources.value;assetLimit=40;showTiles();});
+      top.append(sources);
+    }
+    const count=element('span','asset-count');
+    count.id='asset-count';
+    top.append(count);
+    const categories=element('div','category-tabs');
+    categories.setAttribute('aria-label','素材分类');
+    if(isAssets) {
+      for(const [id,name] of [['','全部'],...Object.entries(catalog.categories)]) {
+        const choice=element('button','filter-chip',name);
+        choice.type='button';
+        choice.dataset.category=id;
+        choice.setAttribute('aria-pressed',String(id===categoryFilter));
+        choice.addEventListener('click',()=>{
+          categoryFilter=id;
+          assetLimit=40;
+          for(const child of categories.children)child.setAttribute('aria-pressed',String(child.dataset.category===id));
+          showTiles();
+        });
+        categories.append(choice);
+      }
+    }
+    strip.replaceChildren(top,...(isAssets?[categories]:[]));
+  }
+
+  function assetPreview(asset) {
+    const box = element('div','material-art');
+    if (asset.type === 'background') {
+      box.append(backgroundNode(model.backgroundFor(asset.id,false)));
+      return box;
+    }
+    const node=layerNode(model.instantiateLayer({id:'tile-'+asset.id,assetId:asset.id,type:asset.type,
+      name:asset.name,x:0,y:0,w:asset.w,h:asset.h,angle:0}));
+    if (asset.type==='photo') {
+      for(const img of node.querySelectorAll('.photo-image'))img.style.background='#aab3c345';
+      for(const placeholder of node.querySelectorAll('.photo-placeholder'))placeholder.remove();
+    }
+    const wrapper = element('div','material-swatch');
+    const factor = Math.min(150 / asset.w,104 / asset.h,1.38);
+    wrapper.style.width = asset.w * factor + 'px';
+    wrapper.style.height = asset.h * factor + 'px';
+    wrapper.style.setProperty('--default-paper','url("' + assetUrl('paper') + '")');
+    node.style.transformOrigin = 'top left';
+    node.style.transform = 'scale(' + factor + ')';
+    wrapper.append(node);
+    box.append(wrapper);
+    return box;
+  }
+
+  function materialTiles() {
+    const rank=asset=>asset.collection==='本批精选'?0:asset.collection==='小尺寸装饰'?2:1;
+    const matches=Object.values(catalog.assets).filter(asset =>
+      (!categoryFilter || asset.category === categoryFilter) &&
+      (!sourceFilter || asset.templates.includes(sourceFilter)) &&
+      (!styleFilter || asset.styles.includes(styleFilter)) &&
+      matchesQuery([asset.name,asset.id,...asset.styles])).sort((a,b)=>rank(a)-rank(b));
+    $('asset-count').textContent=matches.length+' 件';
+    if(!matches.length)return element('p','browse-empty','没有匹配的素材');
+    const wrapper=element('div','material-results');
+    const grid=element('div','material-grid');
+    for (const asset of matches.slice(0,assetLimit)) {
+      const tile=element('button','material-tile');
+      tile.type='button';
+      tile.dataset.asset=asset.id;
+      tile.dataset.tone=asset.styles.includes('复古数码')?'digital':asset.styles.includes('自然标本')?'specimen':asset.styles.includes('韩系童趣')?'playful':'paper';
+      tile.title=asset.type==='background'?'设为背景':'添加到当前页';
+      tile.setAttribute('aria-label',tile.title+' · '+asset.name);
+      const label=element('span','material-label');
+      const type=asset.type==='photo'?asset.props.frame.slots.length+' 个照片位':asset.styles[0];
+      label.append(element('strong','',asset.name),element('small','',type));
+      tile.append(assetPreview(asset),label);
+      tile.addEventListener('click',()=>addMaterial(asset));
+      grid.append(tile);
+    }
+    wrapper.append(grid);
+    if(matches.length>assetLimit)wrapper.append(button('显示更多素材',()=>{
+      const scroll=$('browse-content').scrollTop;
+      assetLimit+=40;
+      showTiles();
+      $('browse-content').scrollTop=scroll;
+    },'show-more'));
+    return wrapper;
+  }
+
+  function showTiles() {
+    if(browseMode==='templates') {
+      galleryObserver?.disconnect();
+      const content=templateTiles();
+      $('asset-count').textContent=content.querySelectorAll('.template-tile').length+' 套';
+      $('browse-content').replaceChildren(content);
+    } else {
+      $('browse-content').replaceChildren(materialTiles());
+    }
+    $('browse-content').scrollTop=0;
+  }
+
+  function openBrowser(mode) {
+    if(mode!==browseMode) {
+      searchFilter='';
+      styleFilter='';
+    }
+    browseMode=mode;
+    if (galleryObserver) galleryObserver.disconnect();
+    galleryObserver = new ResizeObserver(entries => {
+      for (const {target,contentRect} of entries) {
+        const view = target.firstElementChild;
+        const type = model.templates.get(target.closest('[data-template]').dataset.template);
+        view.style.transform = 'scale(' + contentRect.width / type.width + ')';
+      }
+    });
+    $('browse-title').textContent = mode==='templates' ? '模板库' : '素材库';
+    $('browse-note').textContent = mode==='templates' ? '预览含示例照片，套用后相框留空。' : '选中素材即可把它放到手账页上。';
+    setMobilePanel(null);
+    $('asset-filters').hidden=false;
+    filters();
+    showTiles();
+    if (!browse.open) browse.showModal();
+  }
+
+  function setMobilePanel(panel) {
+    if (!matchMedia('(max-width: 760px)').matches) return;
+    if (panel)document.body.dataset.panel=panel;
+    else delete document.body.dataset.panel;
+    $('mobile-layers').setAttribute('aria-expanded',String(panel==='layers'));
+    $('mobile-adjust').setAttribute('aria-expanded',String(panel==='adjust'));
+  }
+
+  function togglePanel(panel) {
+    setMobilePanel(document.body.dataset.panel===panel?null:panel);
+  }
+
+  $('page-picker').addEventListener('change',(event) => {
+    const entry = pages.find(item => item.id === event.target.value);
+    if (!entry || entry === activeEntry) return;
+    activate(entry);
+    queueDraft('已切换手账页');
+  });
+  $('open-templates').addEventListener('click',() => openBrowser('templates'));
+  $('open-assets').addEventListener('click',() => openBrowser('assets'));
+  $('mobile-templates').addEventListener('click',() => openBrowser('templates'));
+  $('mobile-assets').addEventListener('click',() => openBrowser('assets'));
+  $('mobile-layers').addEventListener('click',() => togglePanel('layers'));
+  $('mobile-adjust').addEventListener('click',() => togglePanel('adjust'));
+  $('snap-enabled').addEventListener('input',event=>{snapEnabled=event.target.checked;});
+  $('crop-finish').addEventListener('click',toggleCrop);
+  document.querySelectorAll('[data-close-drawer]').forEach(btn=>btn.addEventListener('click',()=>setMobilePanel(null)));
+  $('close-browse').addEventListener('click',() => browse.close());
+  browse.addEventListener('close',() => {
+    if (browse.open) return;
+    galleryObserver?.disconnect();
+    galleryObserver = null;
+  });
+  $('undo').addEventListener('click',() => restoreHistory(undo,redo));
+  $('redo').addEventListener('click',() => restoreHistory(redo,undo));
+  $('minus').addEventListener('click',() => { zoomMode = Math.max(.08,scale / 1.22); sizePage(); });
+  $('plus').addEventListener('click',() => { zoomMode = Math.min(2,scale * 1.22); sizePage(); });
+  $('fit').addEventListener('click',() => { zoomMode = 'fit'; sizePage(); });
+  $('atlas-return').addEventListener('click',async event => {
+    if (!canSave || (!draftDirty && !pendingDraft) || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+    event.preventDefault();
+    const destination = event.currentTarget.href;
+    if (await flushDraft()) location.assign(destination);
+  });
+  $('save-travel-journal')?.addEventListener('click', async () => {
+    if (!canSave) return;
+    draftDirty = true;
+    if (await flushDraft()) report('手账已保存，地图足迹已更新');
+  });
+  $('rename-travel-place')?.addEventListener('click', () => {
+    const field = $('travel-place-name');
+    $('travel-place-name-form').hidden = false;
+    field.value = notebook.placeName;
+    field.focus();
+    field.select();
+  });
+  $('cancel-travel-place-name')?.addEventListener('click', () => {
+    $('travel-place-name-form').hidden = true;
+    $('rename-travel-place').focus();
+  });
+  $('travel-place-name-form')?.addEventListener('submit', event => {
+    event.preventDefault();
+    const name = $('travel-place-name').value.trim();
+    if (!name) return;
+    showTravelContext({...notebook, placeName: name, location: {...notebook.location, name}});
+    $('travel-place-name-form').hidden = true;
+    $('rename-travel-place').focus();
+    queueDraft();
+  });
+  window.addEventListener('pagehide', () => { void flushDraft(); });
+  $('import').addEventListener('click',() => { projectFile.value = ''; projectFile.click(); });
+  projectFile.addEventListener('change',async () => {
+    const [file] = projectFile.files;
+    if (!file) return;
+    try {
+      if (file.size > maxProjectBytes) throw new Error('工程文件超过 100 MB');
+      restoreNotebook(openProject(JSON.parse(await file.text())));
+      queueDraft('已打开工程');
+    } catch (error) {
+      report(error instanceof SyntaxError ? '无法读取工程文件' : error.message);
+    }
+  });
+  $('export').addEventListener('click',() => {
+    const blob = new Blob([JSON.stringify(notebookSnapshot(),null,2)],{type:'application/json'});
+    const link = element('a');
+    link.href = URL.createObjectURL(blob);
+    const fileName = (notebook?.title ?? '手账本').replace(/[<>:"/\\|?*]/g,'-');
+    link.download = fileName + '.journal.json';
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(link.href),1000);
+    report('工程文件已导出');
+  });
+
+  document.addEventListener('keydown',(event) => {
+    if (browse.open || event.target.closest('input,textarea,select,[contenteditable]')) return;
+    if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'z') {
+      event.preventDefault();
+      if (event.shiftKey) restoreHistory(redo,undo);
+      else restoreHistory(undo,redo);
+    }
+    if (event.key === 'Delete' && getLayer(selected)) {
+      event.preventDefault();
+      deleteSelected();
+    }
+    if (event.key === 'Escape') {
+      if(cropMode)toggleCrop();
+      else if(document.body.dataset.panel)setMobilePanel(null);
+      else select(null);
+    }
+    if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'd' && getLayer(selected)) {
+      event.preventDefault();
+      duplicateLayer();
+    }
+  });
+
+  renderAll();
+  sizePage();
+  new ResizeObserver(sizePage).observe(viewport);
+  startDraft();
+})();

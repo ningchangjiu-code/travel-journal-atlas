@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>地形数据来源 · 旅途手记</title>
+  <link rel="stylesheet" href="../../atlas.css">
+  <style>
+    .terrain-credits { width: min(100% - 40px, 700px); margin: clamp(28px, 7vw, 90px) auto; }
+    .terrain-credits h1 { margin: 16px 0 25px; font: 700 clamp(30px, 6vw, 46px)/1.3 var(--serif); }
+    .terrain-credits p { margin-top: 16px; line-height: 1.75; }
+    .terrain-credits a { text-decoration: underline; text-underline-offset: 3px; }
+    .terrain-credits a:hover { color: var(--brick); }
+  </style>
+</head>
+<body>
+  <main class="terrain-credits">
+    <a href="../../index.html">← 返回旅行地图</a>
+    <h1>地形数据来源</h1>
+    <p>地图由开放高程和矢量数据生成。山体画稿沿真实山系配准，地貌颜色按高程和起伏变化，海水的深浅读取海底高程。</p>
+    <p>高程通过 Mapzen Terrain Tiles 获取。世界 z4 与中国全景 z6 的陆地主要使用 GMTED2010，中国局部 z8 的陆地主要使用 SRTM，海底高程使用 ETOPO1。
+      <a href="https://registry.opendata.aws/terrain-tiles/">开放数据目录</a> ·
+      <a href="https://github.com/tilezen/joerd/blob/master/docs/data-sources.md">图层数据来源</a> ·
+      <a href="https://github.com/tilezen/joerd/blob/master/docs/attribution.md">来源署名与条款</a>
+    </p>
+    <p>海岸线和冰川范围使用 Natural Earth 公有领域地理数据。
+      <a href="https://www.naturalearthdata.com/about/terms-of-use/">Natural Earth 使用条款</a>
+    </p>
+    <p>中国默认底图来自项目提供的完整无字 AI 山水画。程序以实际海岬、岛屿、河湾和地貌控制点完成配准，放大时用高程和水系补充局部细节。画中山峰、岛屿小轮廓和装饰性水纹保留艺术处理。</p>
+    <p><a href="../../map-lab/architecture.html">山体配准与分层方式</a> · <a href="../../map-lab/captures/">运行截图和画稿样本</a></p>
+    <p><a href="../travel/credits.html">查看地图与照片的其他来源</a></p>
+  </main>
+</body>
+</html>
+

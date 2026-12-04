@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>地图实验架构</title>
+  <link rel="stylesheet" href="./lab.css">
+  <style>
+    main { max-width: 1000px; }
+    section { padding: 18px 0; border-top: 1px solid var(--stroke); }
+    h2, section > p { margin-bottom: 10px; }
+    table { width: 100%; border-collapse: collapse; }
+    th, td { padding: 9px; border-bottom: 1px solid var(--stroke); text-align: left; vertical-align: top; }
+    th:first-child { min-width: 105px; }
+  </style>
+</head>
+<body>
+<main>
+  <header class="masthead">
+    <h1><a href="./">中国地图美术实验室</a></h1>
+    <p>地形数据、独立画稿和旅行互动共享同一地理基准。</p>
+  </header>
+  <section>
+    <h2>渲染图层</h2>
+    <table>
+      <thead><tr><th>图层</th><th>生成和渲染方式</th><th>地理基准</th></tr></thead>
+      <tbody>
+        <tr><td>相机与投影</td><td><code>atlas-relief.js</code> 提供投影和栅格配准，网页相机提供可见窗口。DOM 图像、SVG 羽化掩膜和矢量画布一起随相机变化。</td><td>数据使用 WGS84，经纬度转换为 Web Mercator，再转为屏幕像素。</td></tr>
+        <tr><td>地貌底色</td><td>离线烘焙高程底色、多方向光影和低地水彩。高程、局部起伏和低地掩膜决定高原、盆地、丘陵与平原的色彩。</td><td>Mapzen Terrain Tiles Terrarium 高程、Natural Earth 岸线与湖泊。</td></tr>
+        <tr><td>配准原画</td><td>完整无字原画提供构图和颜色。离线将仿射拟合后的偏差平滑分布到图幅，并检查变形网格的方向与局部面积。原画中的两条粗河线经局部修补后，由独立的矢量水系承担主要线条。Canvas 将配准画面与半透明的局部笔触合成。</td><td>控制点使用 WGS84 经纬度和原画像素。渲染时与点位、路线和选点共用 Web Mercator。</td></tr>
+        <tr><td>山体画稿</td><td>五组独立山体画稿，每组有三个透明 WebP 变体。程序在引导范围内搜索真实主脊和相邻支脉，以锚点、走向和坡宽配准画稿。</td><td>读 DEM 高点和两侧剖面，按坡度、局部起伏、雪线和谷地调整能见度。岸线、湖泊和主河道掩膜限制颜料覆盖。</td></tr>
+        <tr><td>低地与水汽</td><td>海面水彩、平原水彩和山谷云雾各有一张独立图层，可单独调透明度。雪岩使用石青，秦岭森林用青绿与浅石色，东南丘陵保留较低的对比。</td><td>分别由海深及水域、低起伏地表、真实山谷三种掩膜约束。</td></tr>
+        <tr><td>水系与文字</td><td>矢量画布绘制海岸、边界、湖泊、长江黄河与其余主支流。城市与地形标签随比例显示，由碰撞检测为足迹腾出空间。</td><td>Natural Earth 5.1.2 公开领域数据。实验室与正式地图读取同一份中国矢量。</td></tr>
+        <tr><td>旅行足迹</td><td>路线独立绘制，足迹按钮通过 DOM 支持点击和键盘选择。地点、照片与关联手账沿用 IndexedDB。</td><td>路线端点与地点使用同一份 WGS84 坐标。</td></tr>
+        <tr><td>高德预览</td><td>已有高德适配器负责 WGS84 与 GCJ-02 的双向转换，服务可用时将相机中心投到道路图层。</td><td>实验室可查看同一个相机点的坐标转换。当前验收服务器未配置在线高德服务。</td></tr>
+      </tbody>
+    </table>
+  </section>
+  <section>
+    <h2>多尺度资源</h2>
+    <p>1672 × 941 的原画配准后输出 2880 × 2041 的全国图幅。秦岭、昆仑与青藏高原、天山、长江、黄河和东南丘陵使用 z8 DEM 生成透明笔触。细节随缩放逐渐显影，原画的色彩与轮廓贯穿过渡。实验室可以单独浏览原画、旧画层和真实地形。</p>
+    <p>世界全景用 z4 绘制落基、安第斯、阿尔卑斯和亚洲主要山系等代表性地貌。深度放大仍受当前最高细节层的原始分辨率限制。</p>
+  </section>
+  <section>
+    <h2>构建与许可</h2>
+    <p>在 <code>web-editor</code> 中运行下面的脚本刷新中国矢量、随后导出中国地貌和世界画稿。旧脊线色带、DEM 笔触和矿物色料仍可在实验室开启对照。</p>
+<pre><code>python tools/build-atlas-geodata.py --china-only
+python tools/build-atlas-artwork.py
+python tools/build-atlas-panorama.py
+python tools/build-map-lab.py --art-only
+python tools/build-map-lab.py --only world</code></pre>
+    <p><a href="../assets/atlas/geography-credits.html">矢量数据与许可</a> · <a href="../assets/atlas/terrain-credits.html">高程与美术素材来源</a></p>
+  </section>
+  <p><a href="./">返回地图实验室</a> · <a href="./captures/">查看真实运行截图</a></p>
+</main>
+</body>
+</html>

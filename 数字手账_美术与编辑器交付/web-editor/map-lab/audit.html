@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>地图实现核查 · 中国地图美术实验室</title>
+  <link rel="stylesheet" href="./lab.css">
+  <style>
+    body { padding-bottom: 26px; }
+    main { max-width: 960px; }
+    section { border-top: 1px solid var(--stroke); padding: 17px 0; }
+    h2 { margin-bottom: 8px; }
+    p { color: var(--muted); }
+    table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+    th, td { padding: 7px 8px; border-bottom: 1px solid var(--stroke); text-align: left; }
+    th { color: var(--muted); font-size: 12px; font-weight: 550; }
+    code { font-size: .94em; }
+  </style>
+</head>
+<body>
+  <main>
+    <header class="masthead">
+      <h1><a href="./">中国地图美术实验室</a></h1>
+      <p>当前地图实现、数据和本次实验边界。</p>
+    </header>
+    <section>
+      <h2>当前实现检查</h2>
+      <table>
+        <thead><tr><th>部分</th><th>当前来源和做法</th></tr></thead>
+        <tbody>
+          <tr><td>DEM</td><td>Mapzen Terrain Tiles 的 Terrarium PNG，低级别陆地主要使用 GMTED2010，中国 z8 区域主要使用 SRTM。海底数据来自 ETOPO1。<code>build-atlas-relief.py</code> 解码公式为 R×256 + G + B/256 − 32768。</td></tr>
+          <tr><td>中国 DEM 覆盖与输出</td><td>底图裁剪 [54,8,152,61]，3328×2359 像素，源瓦片 z6。中国这张栅格高程范围 −8362–8390 米，陆地区域 −1947–8390 米。z6 在中国纬度的原始瓦片约 1.4–2.3 公里/像素；栅格经过重采样，不能把插值像素当作新增实测细节。</td></tr>
+          <tr><td>地形算法</td><td>四方向照明混合了多尺度平滑后的坡度和坡形；色彩层依据高程、坡度、起伏、干湿区域调制。另有从高程中提取山脊响应的独立 PNG。此前页面把这些地貌渲染层融合为预览图片，未提供层级独立比较。</td></tr>
+          <tr><td>河流与标注</td><td>Natural Earth 1:10m 河流湖泊及城市数据；主干和支流按重要程度绘制。文件为 <code>assets/atlas/china.js</code>，坐标为 WGS84 经纬度。</td></tr>
+          <tr><td>投影与高德</td><td>艺术栅格按 WGS84 经纬度和 Web Mercator Y 配准。相机、标注、河流及路线共同使用同一投影。高德街道层只在交互地图按需显示，并把中国位置在绘制时转换为 GCJ-02。</td></tr>
+        </tbody>
+      </table>
+    </section>
+    <section>
+      <h2>对照方式</h2>
+      <p>在同一地图视角关闭「AI 山体画稿」，可以直接比较两种山体表达。保留的单方向 Hillshade、多方向光影、旧脊线色带与矿物颜料支持独立开关，海面、低地和谷雾也可分别调节。以秦岭验证两级缩放，并对照西部雪岩、东部丘陵与两条主要河流。</p>
+      <p>主脊使用可审阅的地理引导线限定搜索范围。DEM 选定主脊和坡面，透明画稿按山脊起伏和局部坡宽弯曲。局部艺术层沿用全景的锚点，地貌掩膜读取该图幅的 z8 数据。</p>
+    </section>
+    <p><a href="./">返回实验室</a> · <a href="./captures/">浏览器实拍</a> · <a href="./architecture.html">分层地图架构</a></p>
+  </main>
+</body>
+</html>

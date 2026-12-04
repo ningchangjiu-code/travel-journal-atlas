@@ -1,0 +1,17 @@
+**/node_modules/
+**/__pycache__/
+*.py[cod]
+.env
+.env.*
+!.env.example
+*.log
+_atlas_backups/
+/_site/
+/网站开场/
+/网站开场.zip
+/数字手账_美术与编辑器交付/*
+!/数字手账_美术与编辑器交付/web-editor/
+**/map-lab/captures/
+**/assets/atlas/artwork/china-environment-source.png
+**/assets/atlas/artwork/china-labelled-reference.png
+**/assets/atlas/artwork/china-painting-source.png

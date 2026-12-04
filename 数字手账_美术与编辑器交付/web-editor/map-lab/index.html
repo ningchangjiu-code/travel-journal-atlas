@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f6f6ee">
+  <link rel="icon" href="data:,">
+  <title>中国地图美术实验室</title>
+  <link rel="stylesheet" href="../atlas-relief.css">
+  <link rel="stylesheet" href="./lab.css">
+  <script defer src="../atlas-geography.js"></script>
+  <script defer src="../assets/atlas/china.js"></script>
+  <script defer src="../assets/atlas/lab/patches.js"></script>
+  <script defer src="../assets/atlas/artwork/china-painting.js"></script>
+  <script defer src="../atlas-relief.js"></script>
+  <script defer src="../atlas-data.js"></script>
+  <script defer src="../atlas-amap.js"></script>
+  <script defer src="./lab.js"></script>
+</head>
+<body>
+  <main>
+    <header class="masthead">
+      <h1>中国地图美术实验室</h1>
+      <p>在同一地理范围内对照真实高程、山河画稿与水系。</p>
+    </header>
+    <nav class="region-picker" aria-label="观察区域" id="regions"></nav>
+    <div class="workbench">
+      <section class="viewport" aria-labelledby="view-title">
+        <div class="map-head">
+          <h2 id="view-title">中国全景</h2>
+          <div class="resolution-control">
+            <label for="zoom-level">测试倍率</label>
+            <input type="range" id="zoom-level" min="1" max="12" step=".05" value="1" aria-label="放大倍数">
+            <output id="resolution">正在读取地图</output>
+          </div>
+        </div>
+        <div class="map-frame">
+          <div class="raster-stack" data-raster aria-hidden="true"></div>
+          <div id="amap-preview" class="amap-preview" hidden></div>
+          <canvas id="map" tabindex="0" role="img" aria-label="地图实验视图，可拖动、滚动缩放或使用方向键与加减键"></canvas>
+          <div class="map-actions" role="group" aria-label="地图缩放">
+            <button type="button" data-zoom="1.32" aria-label="放大">+</button>
+            <button type="button" data-zoom=".757576" aria-label="缩小">−</button>
+            <button type="button" id="reset" aria-label="重置视角">↺</button>
+          </div>
+          <div class="scale" id="scale" aria-hidden="true"></div>
+        </div>
+        <div class="map-meta">
+          <span id="coordinate">WGS84 / Web Mercator</span>
+          <span id="status" aria-live="polite"></span>
+        </div>
+      </section>
+
+      <aside class="controls" aria-labelledby="layer-title">
+        <h2 id="layer-title">绘制阶段</h2>
+        <div class="stages" id="stages" role="group" aria-label="绘制阶段"></div>
+        <details open class="layer-panel">
+          <summary>独立图层</summary>
+          <div id="layers"></div>
+          <button type="button" class="solo" id="art-solo" aria-pressed="false">隔离山体图层</button>
+        </details>
+        <details class="coordinate-panel">
+          <summary>高德坐标校验</summary>
+          <p>在同一投影点显示 WGS84 原始位置和 GCJ-02 转换点。网络图层需要本地服务中的高德配置。</p>
+          <button type="button" id="amap">连接高德预览</button>
+          <p id="amap-status" aria-live="polite"></p>
+        </details>
+      </aside>
+    </div>
+
+    <section class="comparisons" aria-labelledby="compare-title">
+      <div class="section-title">
+        <h2 id="compare-title">同范围图层对照</h2>
+        <label>观察区域 <select id="compare-region"></select></label>
+      </div>
+      <div class="comparison-grid" id="comparison-grid"></div>
+    </section>
+
+    <footer>
+      <a href="./audit.html">现有实现核查与实验方法</a>
+      <a href="./architecture.html">分层地图架构</a>
+      <a href="./captures/">各阶段和重点区域截图</a>
+    </footer>
+  </main>
+</body>
+</html>

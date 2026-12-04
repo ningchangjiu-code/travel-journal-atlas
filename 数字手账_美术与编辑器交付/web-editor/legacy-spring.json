@@ -1,0 +1,527 @@
+{
+  "schemaVersion": 1,
+  "id": "spring-outing",
+  "name": "春日出游",
+  "width": 1086,
+  "height": 1448,
+  "background": {
+    "asset": "paper",
+    "color": "#f2eadf",
+    "holes": true
+  },
+  "assets": {
+    "paper": {
+      "name": "仿手工纸纹理",
+      "src": "assets/paper.webp"
+    },
+    "map": {
+      "name": "地图碎纸",
+      "src": "assets/map.webp"
+    },
+    "canopy": {
+      "name": "树影",
+      "src": "assets/canopy.webp"
+    },
+    "blossoms": {
+      "name": "春花",
+      "src": "assets/blossoms.webp"
+    },
+    "tram": {
+      "name": "湖畔电车",
+      "src": "assets/tram.webp"
+    },
+    "stamp": {
+      "name": "邮票花朵",
+      "src": "assets/stamp.webp"
+    },
+    "cover": {
+      "name": "卡片封面",
+      "src": "assets/cover.webp"
+    },
+    "sprig": {
+      "name": "绿叶枝",
+      "src": "assets/sprig.webp"
+    },
+    "camera": {
+      "name": "相机贴纸",
+      "src": "assets/camera.webp"
+    },
+    "cat": {
+      "name": "猫咪贴纸",
+      "src": "assets/cat.webp"
+    },
+    "botanical": {
+      "name": "黄色压花",
+      "src": "assets/botanical.webp"
+    },
+    "babys-breath": {
+      "name": "白色干花",
+      "src": "assets/babys-breath.webp"
+    }
+  },
+  "layers": [
+    {
+      "id": "kraft",
+      "type": "paper",
+      "name": "左侧牛皮纸",
+      "x": 69,
+      "y": 267,
+      "w": 494,
+      "h": 1122,
+      "angle": -2,
+      "variant": "kraft"
+    },
+    {
+      "id": "green-back",
+      "type": "paper",
+      "name": "浅鼠尾草绿衬纸",
+      "x": 93,
+      "y": 133,
+      "w": 244,
+      "h": 186,
+      "angle": -18,
+      "variant": "green"
+    },
+    {
+      "id": "lower-green",
+      "type": "paper",
+      "name": "下方鼠尾草绿衬纸",
+      "x": 436,
+      "y": 834,
+      "w": 148,
+      "h": 366,
+      "angle": -2,
+      "variant": "green"
+    },
+    {
+      "id": "newspaper",
+      "type": "paper",
+      "name": "旧报纸",
+      "x": 35,
+      "y": 1143,
+      "w": 384,
+      "h": 251,
+      "angle": -7,
+      "variant": "newspaper"
+    },
+    {
+      "id": "map",
+      "type": "sticker",
+      "name": "复古地图碎纸",
+      "x": 207,
+      "y": 0,
+      "w": 398,
+      "h": 166,
+      "angle": 0,
+      "asset": "map"
+    },
+    {
+      "id": "journal-paper",
+      "type": "paper",
+      "name": "旅行标签底纸",
+      "x": 8,
+      "y": -24,
+      "w": 206,
+      "h": 155,
+      "angle": -2,
+      "variant": "ivory"
+    },
+    {
+      "id": "journal",
+      "type": "text",
+      "name": "英文旅记标题",
+      "x": 88,
+      "y": 24,
+      "w": 119,
+      "h": 72,
+      "angle": 0,
+      "variant": "serif",
+      "text": "TRAVEL\nJOURNAL",
+      "fontSize": 21,
+      "color": "#544937"
+    },
+    {
+      "id": "journal-lines",
+      "type": "decoration",
+      "name": "旅记箭头",
+      "x": 113,
+      "y": 81,
+      "w": 75,
+      "h": 24,
+      "angle": 0,
+      "variant": "journal-lines"
+    },
+    {
+      "id": "photo-canopy",
+      "type": "photo",
+      "name": "照片 1 · 树影",
+      "x": 78,
+      "y": 157,
+      "w": 433,
+      "h": 436,
+      "angle": -9,
+      "asset": "canopy",
+      "crop": {
+        "x": 50,
+        "y": 41,
+        "zoom": 1
+      }
+    },
+    {
+      "id": "sprig",
+      "type": "sticker",
+      "name": "绿叶枝",
+      "x": 9,
+      "y": 91,
+      "w": 161,
+      "h": 286,
+      "angle": 0,
+      "asset": "sprig"
+    },
+    {
+      "id": "tape-top",
+      "type": "decoration",
+      "name": "相框格纹胶带",
+      "x": 274,
+      "y": 137,
+      "w": 139,
+      "h": 50,
+      "angle": -8,
+      "variant": "tape-sage"
+    },
+    {
+      "id": "photo-blossoms",
+      "type": "photo",
+      "name": "照片 2 · 春花",
+      "x": 222,
+      "y": 507,
+      "w": 344,
+      "h": 477,
+      "angle": 14,
+      "asset": "blossoms",
+      "crop": {
+        "x": 53,
+        "y": 41,
+        "zoom": 1
+      }
+    },
+    {
+      "id": "tape-middle",
+      "type": "decoration",
+      "name": "浅黄格纹胶带",
+      "x": 457,
+      "y": 509,
+      "w": 126,
+      "h": 52,
+      "angle": 14,
+      "variant": "tape-wheat"
+    },
+    {
+      "id": "photo-tram",
+      "type": "photo",
+      "name": "照片 3 · 湖畔电车",
+      "x": 107,
+      "y": 851,
+      "w": 401,
+      "h": 478,
+      "angle": -8,
+      "asset": "tram",
+      "crop": {
+        "x": 47,
+        "y": 48,
+        "zoom": 1
+      }
+    },
+    {
+      "id": "babys-breath",
+      "type": "sticker",
+      "name": "白色干花",
+      "x": 48,
+      "y": 646,
+      "w": 193,
+      "h": 316,
+      "angle": 0,
+      "asset": "babys-breath"
+    },
+    {
+      "id": "botanical",
+      "type": "sticker",
+      "name": "黄色压花与叶片",
+      "x": 389,
+      "y": 932,
+      "w": 261,
+      "h": 495,
+      "angle": 0,
+      "asset": "botanical"
+    },
+    {
+      "id": "camera",
+      "type": "sticker",
+      "name": "复古相机贴纸",
+      "x": 60,
+      "y": 1212,
+      "w": 196,
+      "h": 164,
+      "angle": 0,
+      "asset": "camera"
+    },
+    {
+      "id": "title-paper",
+      "type": "paper",
+      "name": "标题手工纸",
+      "x": 513,
+      "y": 52,
+      "w": 399,
+      "h": 285,
+      "angle": -4,
+      "variant": "ivory"
+    },
+    {
+      "id": "title",
+      "type": "text",
+      "name": "手账主标题",
+      "x": 550,
+      "y": 78,
+      "w": 417,
+      "h": 220,
+      "angle": -6,
+      "variant": "headline",
+      "text": "春日\n出游计划",
+      "fontSize": 96,
+      "color": "#5b6036"
+    },
+    {
+      "id": "title-rays",
+      "type": "decoration",
+      "name": "标题旁的三笔光线",
+      "x": 760,
+      "y": 77,
+      "w": 62,
+      "h": 62,
+      "angle": 0,
+      "variant": "rays"
+    },
+    {
+      "id": "title-underline",
+      "type": "decoration",
+      "name": "标题手绘下划线",
+      "x": 586,
+      "y": 278,
+      "w": 204,
+      "h": 42,
+      "angle": -5,
+      "variant": "title-stroke"
+    },
+    {
+      "id": "stamp",
+      "type": "stamp",
+      "name": "花朵邮票",
+      "x": 896,
+      "y": 37,
+      "w": 151,
+      "h": 188,
+      "angle": 5,
+      "asset": "stamp",
+      "crop": {
+        "x": 50,
+        "y": 50,
+        "zoom": 1
+      },
+      "text": "50"
+    },
+    {
+      "id": "postmark",
+      "type": "decoration",
+      "name": "波浪邮戳",
+      "x": 819,
+      "y": 112,
+      "w": 111,
+      "h": 85,
+      "angle": -3,
+      "variant": "postmark"
+    },
+    {
+      "id": "tag",
+      "type": "paper",
+      "name": "英文标签底纸",
+      "x": 844,
+      "y": 277,
+      "w": 199,
+      "h": 77,
+      "angle": -8,
+      "variant": "label"
+    },
+    {
+      "id": "tag-text",
+      "type": "text",
+      "name": "英文标签文字",
+      "x": 890,
+      "y": 271,
+      "w": 149,
+      "h": 79,
+      "angle": -8,
+      "variant": "script",
+      "text": "Spring\nOuting ♡",
+      "fontSize": 31,
+      "color": "#716548"
+    },
+    {
+      "id": "music",
+      "type": "music",
+      "name": "音乐卡片",
+      "x": 612,
+      "y": 362,
+      "w": 438,
+      "h": 192,
+      "angle": 0.7,
+      "asset": "cover",
+      "title": "春风与你",
+      "artist": "Lemon"
+    },
+    {
+      "id": "entry",
+      "type": "text",
+      "name": "手账正文",
+      "x": 639,
+      "y": 599,
+      "w": 413,
+      "h": 245,
+      "angle": -4,
+      "variant": "entry",
+      "text": "天气刚好，和朋友一起去了郊外。风很轻，阳光透过树叶落下来，像是春天写给我们的信。久违地放慢了脚步，也把一些疲惫留在了城市里。",
+      "fontSize": 29,
+      "color": "#29261e"
+    },
+    {
+      "id": "entry-stroke",
+      "type": "decoration",
+      "name": "正文下划线",
+      "x": 693,
+      "y": 844,
+      "w": 252,
+      "h": 10,
+      "angle": -5,
+      "variant": "entry-stroke"
+    },
+    {
+      "id": "daisy",
+      "type": "decoration",
+      "name": "手绘小雏菊",
+      "x": 974,
+      "y": 822,
+      "w": 78,
+      "h": 81,
+      "angle": 7,
+      "variant": "daisy"
+    },
+    {
+      "id": "list-paper",
+      "type": "paper",
+      "name": "清单撕纸",
+      "x": 630,
+      "y": 910,
+      "w": 407,
+      "h": 311,
+      "angle": 4,
+      "variant": "list"
+    },
+    {
+      "id": "checklist",
+      "type": "checklist",
+      "name": "出游清单",
+      "x": 673,
+      "y": 947,
+      "w": 324,
+      "h": 244,
+      "angle": -1,
+      "title": "出游清单：",
+      "items": [
+        {
+          "text": "相机",
+          "checked": true
+        },
+        {
+          "text": "野餐垫",
+          "checked": true
+        },
+        {
+          "text": "喜欢的零食",
+          "checked": false
+        },
+        {
+          "text": "一本书",
+          "checked": false
+        }
+      ]
+    },
+    {
+      "id": "mountains",
+      "type": "decoration",
+      "name": "手绘远山",
+      "x": 909,
+      "y": 1011,
+      "w": 101,
+      "h": 83,
+      "angle": 0,
+      "variant": "mountains"
+    },
+    {
+      "id": "clip",
+      "type": "decoration",
+      "name": "铜色回形针",
+      "x": 939,
+      "y": 896,
+      "w": 33,
+      "h": 97,
+      "angle": 12,
+      "variant": "clip"
+    },
+    {
+      "id": "tape-bottom-a",
+      "type": "decoration",
+      "name": "猫咪底部格纹胶带",
+      "x": 649,
+      "y": 1325,
+      "w": 397,
+      "h": 54,
+      "angle": -7,
+      "variant": "tape-sage"
+    },
+    {
+      "id": "tape-bottom-b",
+      "type": "decoration",
+      "name": "猫咪上层格纹胶带",
+      "x": 755,
+      "y": 1322,
+      "w": 266,
+      "h": 58,
+      "angle": 9,
+      "variant": "tape-sage"
+    },
+    {
+      "id": "cat",
+      "type": "sticker",
+      "name": "睡觉的猫咪",
+      "x": 765,
+      "y": 1238,
+      "w": 205,
+      "h": 106,
+      "angle": 0,
+      "asset": "cat"
+    },
+    {
+      "id": "cat-text",
+      "type": "text",
+      "name": "猫咪梦话",
+      "x": 967,
+      "y": 1219,
+      "w": 72,
+      "h": 42,
+      "angle": -28,
+      "variant": "sleep",
+      "text": "z z z",
+      "fontSize": 26,
+      "color": "#302c26"
+    }
+  ]
+}
