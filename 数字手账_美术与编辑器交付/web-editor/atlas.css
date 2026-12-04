@@ -229,7 +229,8 @@ h1, h2, h3, p { margin: 0; }
   .atlas-index-toggle { min-height: 35px; padding: 5px 8px; }
   .atlas-stats { font-size: 10px; }
   .pick-banner { top: 72px; }
-  .is-focused .atlas-index, .is-focused .map-controls { visibility: hidden; }
+  .is-focused .atlas-index { visibility: hidden; }
+  .is-focused .map-controls { top: 120px; bottom: auto; }
   .place-detail { inset: auto 10px 23px; width: auto; max-height: min(57svh, 500px); padding: 8px; }
   .detail-photo { height: clamp(110px, 31vw, 182px); }
   .detail-body { padding: 11px 7px 5px; }
