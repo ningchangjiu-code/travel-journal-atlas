@@ -11,7 +11,7 @@
   const CHINA_MAX_ZOOM = 2.65;
   const CHINA_MAX_DENSITY = 54;
   const EXPLORATION = Object.freeze({
-    fadeFrom: .75, fadeTo: 1.14, showPreciseAt: .62, searchZoom: 15, pickZoom: 12, maxZoom: 19,
+    fadeFrom: .75, fadeTo: 1.14, showPreciseAt: .62, searchZoom: 15, cityZoom: 13, pickZoom: 12, maxZoom: 19,
     locateDuration: 700, tileLead: 180
   });
   const referenceRegions = new Set(chinaScope.regions);
@@ -306,13 +306,18 @@
   }
 
   class TravelAtlasMap {
-    constructor(container, { onSelect, onGroup, onPick, onOutsidePick, onZoomLimits, onMode, scaleIndicator, attribution } = {}) {
+    constructor(container, {
+      onSelect, onGroup, onCity, onPick, onOutsidePick, onZoomLimits, onMode, onRoadUnavailable,
+      scaleIndicator, attribution, streetAttribution
+    } = {}) {
       this.container = container;
-      this.callbacks = { onSelect, onGroup, onPick, onOutsidePick, onZoomLimits, onMode };
+      this.callbacks = { onSelect, onGroup, onCity, onPick, onOutsidePick, onZoomLimits, onMode, onRoadUnavailable };
       this.scaleIndicator = scaleIndicator;
       this.attribution = attribution;
+      this.streetAttribution = streetAttribution;
       this.scope = 'china';
       this.chinaCities = cityMarkers(Array.isArray(window.TRAVEL_ATLAS_CITIES) ? window.TRAVEL_ATLAS_CITIES : []);
+      this.cityHits = [];
       this.regions = {};
       this.regionLoads = {};
       this.relief = {};
@@ -350,6 +355,9 @@
       this.pinLayer = document.createElement('div');
       this.pinLayer.className = 'travel-map__pins';
       this.container.append(this.baseCanvas, artNode, this.geographyCanvas, this.canvas, this.pinLayer);
+      if (window.TravelAtlasStreetTiles && /^https?:$/.test(location.protocol)) {
+        this.streetTiles = new window.TravelAtlasStreetTiles(container, () => this.invalidateBase());
+      }
       this.geography = buildGeography(window.TRAVEL_ATLAS_GEOGRAPHY);
       this.resizeObserver = new ResizeObserver(() => this.resize());
       this.resizeObserver.observe(this.container);
@@ -413,22 +421,36 @@
       const china = this.scope === 'china';
       const progress = china ? this.handover(this.camera.scale)
         : this.online?.inChina(lng, lat) ? smooth(390, 740, ratio) : 0;
-      const opacity = this.online && !this.preparingRoadCamera ? progress : 0;
-      if (opacity > 0) {
-        const last = this.roadCamera;
-        if (!last || last.lng !== lng || last.lat !== lat || last.pixelsPerDegree !== ratio) {
-          this.roadCamera = { lng, lat, pixelsPerDegree: ratio };
-          this.online.sync(this.roadCamera);
+      let source = '';
+      if (progress > 0 && !this.preparingRoadCamera) {
+        if (this.online) {
+          source = 'amap';
+          const last = this.roadCamera;
+          if (!last || last.lng !== lng || last.lat !== lat || last.pixelsPerDegree !== ratio) {
+            this.roadCamera = { lng, lat, pixelsPerDegree: ratio };
+            this.online.sync(this.roadCamera);
+          }
+        } else if (china && this.streetTiles) {
+          const { ready, failed } = this.streetTiles.draw(this.streetView(this.camera), this.roadSource === 'street');
+          if (ready) source = 'street';
+          if (failed && !this.streetFailed) this.callbacks.onRoadUnavailable?.();
+          this.streetFailed = failed;
         }
       }
-      if (opacity !== this.roadOpacity) {
+      if (progress === 0) this.streetFailed = false;
+      const opacity = source ? progress : 0;
+      if (opacity !== this.roadOpacity || source !== this.roadSource) {
         this.roadOpacity = opacity;
-        this.container.style.setProperty('--road-opacity', String(opacity));
+        this.roadSource = source;
+        this.container.style.setProperty('--road-opacity', String(source === 'amap' ? opacity : 0));
+        this.container.style.setProperty('--street-opacity', String(source === 'street' ? opacity : 0));
         this.container.style.setProperty('--geography-opacity', String(1 - smooth(0, .6, opacity)));
         if (this.attribution) {
-          this.attribution.textContent = opacity >= EXPLORATION.showPreciseAt ? '高德地图' :
+          this.attribution.hidden = source === 'street';
+          this.attribution.textContent = source === 'amap' && opacity >= EXPLORATION.showPreciseAt ? '高德地图' :
             china ? '山水原画 · Natural Earth' : 'Natural Earth · 地形数据';
         }
+        if (this.streetAttribution) this.streetAttribution.hidden = source !== 'street';
       }
       const mode = opacity >= EXPLORATION.showPreciseAt ? 'exploration' : china ? 'art' : 'world';
       if (mode !== this.container.dataset.mode) {
@@ -477,7 +499,7 @@
     stretchAt(scale) {
       if (this.scope === 'china') {
         const stretch = this.chinaStretch();
-        return this.online ? stretch + (1 - stretch) * this.handover(scale) : stretch;
+        return this.online || this.streetTiles ? stretch + (1 - stretch) * this.handover(scale) : stretch;
       }
       const worldStretch = clamp(this.height / this.width, .6, 1.25);
       const progress = clamp((scale / this.home('world').scale - 1) / 1.15, 0, 1);
@@ -493,7 +515,7 @@
     limitScale(scale) {
       if (this.scope === 'china') {
         const floor = this.home().scale;
-        const ceiling = this.online ? this.scaleForZoom(EXPLORATION.maxZoom) : this.artCeiling();
+        const ceiling = this.online || this.streetTiles ? this.scaleForZoom(EXPLORATION.maxZoom) : this.artCeiling();
         return clamp(scale, floor, ceiling);
       }
       return clamp(scale, MIN_SCALE, (this.online ? 65000 : 1750) / this.baseRatio);
@@ -513,18 +535,23 @@
       return 256 * 2 ** zoom / (360 * this.baseRatio);
     }
 
+    streetView({ x, y, scale }) {
+      return { x, y, ratio: this.baseRatio * scale, width: this.width, height: this.height, dpr: this.dpr };
+    }
+
     locate(location, { offsetX = 0, offsetY = 0, picking = false, geographicOnly = false, immediate = false } = {}) {
+      const zoom = picking ? EXPLORATION.pickZoom : location.cityTarget ? EXPLORATION.cityZoom : EXPLORATION.searchZoom;
       const target = geographicOnly
         ? Math.max(this.camera.scale, 160 / this.baseRatio)
-        : Math.max(this.camera.scale, this.scaleForZoom(picking ? EXPLORATION.pickZoom : EXPLORATION.searchZoom));
+        : location.cityTarget ? this.scaleForZoom(zoom) : Math.max(this.camera.scale, this.scaleForZoom(zoom));
       const scale = this.limitScale(target);
       const ratio = this.baseRatio * scale;
       const next = {
         x: nearestLongitude(location.lng, this.camera.x) - offsetX / ratio,
         y: latitudeY(location.lat) - offsetY / (ratio * this.stretchAt(scale)), scale,
       };
-      const prepare = !geographicOnly && this.online && this.scope === 'china'
-        && (this.roadOpacity ?? 0) < EXPLORATION.showPreciseAt;
+      const prepare = !geographicOnly && (this.online || this.streetTiles) && this.scope === 'china'
+        && ((this.roadOpacity ?? 0) < EXPLORATION.showPreciseAt || !this.online && location.cityTarget);
       if (immediate) {
         this.isOverview = false;
         this.stopFlight();
@@ -535,7 +562,8 @@
         this.roadCamera = {
           lng: normalizeLongitude(destination.x), lat: latitudeAt(destination.y), pixelsPerDegree: ratio
         };
-        this.online.sync(this.roadCamera);
+        if (this.online) this.online.sync(this.roadCamera);
+        else this.streetTiles.prepare(this.streetView(destination));
         // Give the destination tiles the duration of the art camera animation to render.
         const duration = immediate || this.prefersReducedMotion.matches ? 320 : EXPLORATION.locateDuration;
         this.preparingRoadCamera = setTimeout(() => {
@@ -813,18 +841,36 @@
 
     pick(point) {
       if (this.roadOpacity >= EXPLORATION.showPreciseAt) {
-        const location = this.online.unproject(point);
+        const position = this.projectedAt(point);
+        const location = this.roadSource === 'amap' ? this.online.unproject(point)
+          : { lat: latitudeAt(position.y), lng: position.x };
         this.callbacks.onPick?.({ ...location, lng: normalizeLongitude(location.lng) });
+        return;
+      }
+      if (this.scope === 'china' && (this.preparingRoadCamera || this.camera.scale > this.artCeiling())) return;
+      const city = this.cityAt(point);
+      if (city && !this.picking) {
+        this.callbacks.onCity?.(city);
         return;
       }
       const position = this.projectedAt(point);
       if (position.y < latitudeY(90) || position.y > latitudeY(-90)) return;
-      const location = { lat: latitudeAt(position.y), lng: normalizeLongitude(position.x) };
+      const location = city ? { lat: city.lat, lng: city.lng }
+        : { lat: latitudeAt(position.y), lng: normalizeLongitude(position.x) };
       if (!this.showsLocation(location)) {
         this.callbacks.onOutsidePick?.();
         return;
       }
       this.callbacks.onPick?.({ ...location, approximate: this.scope === 'china' });
+    }
+
+    cityAt({ x, y }) {
+      return this.cityHits.find(({ box }) => box && x >= box.left - 3 && x <= box.right + 3
+        && y >= box.top - 3 && y <= box.bottom + 3)
+        ?? this.cityHits.reduce((closest, city) => {
+          const distance = Math.hypot(x - city.x, y - city.y);
+          return distance <= 10 && (!closest || distance < Math.hypot(x - closest.x, y - closest.y)) ? city : closest;
+        }, null);
     }
 
     bindInput() {
@@ -855,7 +901,12 @@
 
       surface.addEventListener('pointermove', event => {
         const pointer = this.pointers.get(event.pointerId);
-        if (!pointer) return;
+        if (!pointer) {
+          const hoverCity = !this.artworkView && !this.picking && event.pointerType !== 'touch'
+            && Boolean(this.cityAt(this.point(event)));
+          surface.classList.toggle('is-city-hover', hoverCity);
+          return;
+        }
         const next = this.point(event);
         if (this.pointers.size === 2) {
           const other = [...this.pointers.values()].find(candidate => candidate !== pointer).point;
@@ -887,6 +938,7 @@
       surface.addEventListener('pointerup', release);
       surface.addEventListener('pointercancel', release);
       surface.addEventListener('lostpointercapture', release);
+      surface.addEventListener('pointerleave', () => surface.classList.remove('is-city-hover'));
       surface.addEventListener('keydown', event => {
         if (event.target !== surface) return;
         const directions = { ArrowUp: [0, -1], ArrowDown: [0, 1], ArrowLeft: [-1, 0], ArrowRight: [1, 0] };
@@ -911,7 +963,9 @@
       const { x, y, scale: cameraScale } = this.camera;
       const { width, height, dpr } = this;
       const china = this.scope === 'china';
-      const scale = this.preparingRoadCamera ? Math.min(cameraScale, this.artCeiling()) : cameraScale;
+      if (this.baseNeedsDrawing) this.updateRoads(this.baseRatio * cameraScale);
+      const streetsPending = china && this.streetTiles && !this.online && !this.roadOpacity;
+      const scale = this.preparingRoadCamera || streetsPending ? Math.min(cameraScale, this.artCeiling()) : cameraScale;
       const ratio = this.baseRatio * scale;
       const verticalRatio = ratio * this.stretchAt(scale);
       const originX = width / 2 - x * ratio;
@@ -926,7 +980,6 @@
 
       if (this.baseNeedsDrawing) {
         this.baseNeedsDrawing = false;
-        this.updateRoads(ratio);
         const ctx = this.baseContext;
         const geography = this.geographyContext;
         ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -973,9 +1026,10 @@
       const ctx = this.context;
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       ctx.clearRect(0, 0, width, height);
+      this.cityHits = [];
       if (this.artworkView) return;
       const precise = this.roadOpacity >= EXPLORATION.showPreciseAt;
-      const project = precise ? this.online.project : ({ lng, lat }) => ({
+      const project = precise && this.roadSource === 'amap' ? this.online.project : ({ lng, lat }) => ({
         x: (nearestLongitude(lng, x) - x) * ratio + width / 2,
         y: (latitudeY(lat) - y) * verticalRatio + height / 2,
       });
@@ -1155,6 +1209,7 @@
       const cities = this.chinaCities.filter(city => city.rank <= 2 || zoom >= 1.19)
         .map(city => ({ ...city, ...project(city) })).filter(view);
       if (!cities.length) return;
+      this.cityHits = cities;
 
       ctx.save();
       ctx.textAlign = 'center';
@@ -1200,7 +1255,8 @@
         city.nearby = capitals.filter(other => Math.hypot(other.x - city.x, other.y - city.y) < 38).length;
       }
       cities.sort((first, second) => first.rank - second.rank || (second.nearby ?? 0) - (first.nearby ?? 0));
-      for (const { name, x, y, rank } of cities) {
+      for (const city of cities) {
+        const { name, x, y, rank } = city;
         const principal = rank === 1;
         const size = principal ? (mobile ? 10.5 : 12.5) : (mobile ? 9.5 : 11);
         ctx.font = `${principal ? 650 : 550} ${size}px "Songti SC", SimSun, "Microsoft YaHei", serif`;
@@ -1231,6 +1287,7 @@
             ctx.lineWidth = principal ? 2.25 : 1.65;
             ctx.strokeText(name, cx, cy);
             ctx.fillText(name, cx, cy);
+            city.box = box;
             occupied.push(box);
             placed = true;
             break;

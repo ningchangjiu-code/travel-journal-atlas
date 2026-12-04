@@ -26,6 +26,18 @@
   transition: opacity .22s linear;
 }
 .amap-pane canvas { filter: sepia(.13) saturate(1.08); }
+.travel-map__streets {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 1;
+  opacity: var(--street-opacity, 0);
+  pointer-events: none;
+  transition: opacity .22s linear;
+}
+
+.travel-map.is-city-hover:not(.is-dragging):not(.is-picking) { cursor: pointer; }
 
 .travel-map__base,
 .travel-map__geography,
@@ -257,7 +269,7 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .amap-pane { transition: none; }
+  .amap-pane, .travel-map__streets { transition: none; }
   .travel-map__pin-point,
   .travel-map__pin-label {
     transition: none;

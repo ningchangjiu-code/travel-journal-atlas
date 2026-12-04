@@ -6,4 +6,4 @@
 
 在仓库根目录运行 `node serve.cjs` 启动本地预览。项目结构、美术资产和高德配置见 [编辑器说明](数字手账_美术与编辑器交付/web-editor/README.md)。
 
-GitHub Actions 会将 `main` 分支的静态站点发布到 GitHub Pages。发布版使用本地长卷和手账数据库。启用高德搜索与街道地图时，可将 `serve.cjs` 部署为 HTTPS 服务，服务环境变量 `ATLAS_SITE_ORIGIN` 设为 `https://ningchangjiu-code.github.io`，仓库变量 `ATLAS_AMAP_SERVICE_ORIGIN` 设为代理服务的 HTTPS 源地址。高德安全码由代理服务保存。
+GitHub Actions 会将 `main` 分支的静态站点发布到 GitHub Pages。发布版在放大或选择城市后按需加载 OpenFreeMap 的 OpenStreetMap 街道底图。启用高德地点搜索时，可将 `serve.cjs` 部署为 HTTPS 服务，服务环境变量 `ATLAS_SITE_ORIGIN` 设为 `https://ningchangjiu-code.github.io`，仓库变量 `ATLAS_AMAP_SERVICE_ORIGIN` 设为代理服务的 HTTPS 源地址。高德安全码由代理服务保存。

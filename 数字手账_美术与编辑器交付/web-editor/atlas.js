@@ -33,6 +33,7 @@
       else selectPlace(id);
     },
     onGroup: ids => showPlaceGroup(ids.map(findPlace).filter(Boolean), '附近足迹'),
+    onCity: city => previewLocation(cityLocation(city)),
     onPick: point => choosePoint(point),
     onOutsidePick: () => { if (state.picking) $('pick-banner').firstElementChild.textContent = '请在中国画卷内选择大致区域'; },
     onZoomLimits: ({ min, max }) => {
@@ -41,12 +42,17 @@
     },
     onMode: mode => {
       $('atlas-view').dataset.mapMode = mode;
-      if (state.picking && !state.editing) {
+      if (state.picking) {
         $('pick-banner').firstElementChild.textContent = mode === 'art' ? '先在画卷上选择大致区域' : '点击地图上的准确位置';
       }
     },
+    onRoadUnavailable: () => {
+      if (state.picking) $('pick-banner').firstElementChild.textContent = '街道地图暂时未加载，请缩小后重试';
+      else announce('街道地图暂时未加载，可以缩小后重试。');
+    },
     scaleIndicator: $('map-scale'),
     attribution: $('map-attribution'),
+    streetAttribution: $('map-street-attribution'),
   });
 
   function element(tag, className, value) {
@@ -311,16 +317,16 @@
   }
 
   async function exploreLocation(place, { picking = false, immediate = false, allowFallback = false, isCurrent = () => true } = {}) {
-    const mainland = map.onChinaLand(place, true);
-    const online = mainland ? await map.connectOnline() : null;
+    const china = place.cityTarget || map.onChinaLand(place, true);
+    const online = china ? await map.connectOnline() : null;
     if (!isCurrent()) return false;
-    if (!online) {
-      if (!allowFallback) return false;
-      setMapScope('world');
-    } else setMapScope('china');
+    const detailed = china && Boolean(online || map.streetTiles);
+    if (detailed) setMapScope('china');
+    else if (allowFallback && !china) setMapScope('world');
+    else return false;
     const offsetX = picking || mobile.matches ? 0 : Math.min(detail.offsetWidth / 2 + 16, map.width * .23);
     const offsetY = !picking && mobile.matches ? Math.min(detail.offsetHeight * .27, map.height * .18) : 0;
-    map.locate(place, { offsetX: -offsetX, offsetY: -offsetY, picking, geographicOnly: !online, immediate });
+    map.locate(place, { offsetX: -offsetX, offsetY: -offsetY, picking, geographicOnly: !detailed, immediate });
     return true;
   }
 
@@ -328,6 +334,10 @@
     if (!state.preview) return;
     $('atlas-view').classList.add('is-focused');
     renderDetail(state.preview, true);
+  }
+
+  function cityLocation({ name, lat, lng }) {
+    return { name, lat, lng, city: name, country: '中国', category: '城市', cityTarget: true };
   }
 
   async function previewLocation(place) {
@@ -425,6 +435,15 @@
       choices.append(item);
     }
     if (!query) return;
+    const cityName = query.replace(/市$/, '');
+    const cities = map.chinaCities.filter(city => city.name === cityName || cityName.length > 1 && city.name.startsWith(cityName))
+      .sort((first, second) => Number(second.name === cityName) - Number(first.name === cityName) || first.rank - second.rank).slice(0, 5);
+    for (const city of cities) {
+      if (hits.some(place => place.name === city.name)) continue;
+      const item = action(city.name, 'search-select', null, () => previewLocation(cityLocation(city)));
+      item.append(element('small', '', '城市 · 在地图查看'));
+      choices.append(item);
+    }
     const status = element('p', '', '正在搜索高德地点…');
     status.setAttribute('role', 'status');
     choices.append(status);
@@ -434,7 +453,8 @@
       catch { results = null; }
       if (revision !== searchRevision) return;
       if (!results?.length) {
-        status.textContent = results ? '高德没有匹配结果，可以在地图上手动选点。' : '高德搜索暂时不可用，可以在地图上手动选点。';
+        if (cities.length) status.remove();
+        else status.textContent = results ? '高德没有匹配结果，可以在地图上手动选点。' : '高德搜索暂时不可用，可以在地图上手动选点。';
       } else {
         status.remove();
         for (const place of results) {
@@ -563,9 +583,10 @@
       if (!state.picking) startPicking();
       const revision = ++pickRevision;
       $('pick-banner').firstElementChild.textContent = '正在打开该区域的详细地图…';
-      await exploreLocation(point, { picking: true, allowFallback: true, isCurrent: () => revision === pickRevision });
-      if (revision === pickRevision && !map.preparingRoadCamera) {
-        $('pick-banner').firstElementChild.textContent = '点击地图上的准确位置';
+      const opened = await exploreLocation(point, { picking: true, allowFallback: true, isCurrent: () => revision === pickRevision });
+      if (revision === pickRevision) {
+        if (!opened) $('pick-banner').firstElementChild.textContent = '暂时无法打开街道地图';
+        else if (map.container.dataset.mode !== 'art') $('pick-banner').firstElementChild.textContent = '点击地图上的准确位置';
       }
       return;
     }
@@ -577,7 +598,7 @@
     const revision = ++pickRevision;
     $('pick-banner').firstElementChild.textContent = '正在识别所选位置…';
     const china = map.onChinaLand(point, true);
-    const match = china ? await window.TravelAMapPlaces?.reverse?.(point).catch(() => null) : null;
+    const match = china && map.roadSource === 'amap' ? await window.TravelAMapPlaces?.reverse?.(point).catch(() => null) : null;
     if (revision !== pickRevision) return;
     finishPicking(null, false);
     const name = match?.name || '地图选点 ' + point.lat.toFixed(5) + ', ' + point.lng.toFixed(5);

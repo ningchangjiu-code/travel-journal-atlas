@@ -66,7 +66,15 @@ function AtlasShell() {
                 <button type="button" id="artwork-view" title="观画 · 隐藏地名和足迹" aria-label="观画" aria-pressed="false"><Icon name="photo"/></button>
               </div>
               <div className="map-scale" id="map-scale" aria-hidden="true"/>
-              <div className="map-caption"><span id="map-attribution">Natural Earth · 地形数据</span><a href="assets/travel/credits.html">图源</a></div>
+              <div className="map-caption">
+                <span id="map-attribution">Natural Earth · 地形数据</span>
+                <span id="map-street-attribution" hidden>
+                  <a href="https://openfreemap.org/">OpenFreeMap</a>{' © '}
+                  <a href="https://openmaptiles.org/">OpenMapTiles</a>{' © '}
+                  <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>
+                </span>
+                <a href="assets/travel/credits.html">图源</a>
+              </div>
             </div>
             <aside id="place-detail" className="place-detail" aria-label="地点回忆" hidden/>
           </div>
