@@ -182,6 +182,7 @@ type Memory = {
   journals: { id: string; title: string; date: string; href: string }[];
   close: () => void;
   createJournal: () => void;
+  showStreets?: () => void;
   edit?: () => void;
 };
 
@@ -197,7 +198,7 @@ function MemoryPicture({ src, name }: { src?: string; name: string }) {
   return <div className="detail-photo"><img src={src} alt={name} decoding="async" onError={() => markFailed(true)}/></div>;
 }
 
-function PlaceMemory({ name, photo, tripName, subtitle, title, story, coordinates, journals, close, createJournal, edit }: Memory) {
+function PlaceMemory({ name, photo, tripName, subtitle, title, story, coordinates, journals, close, createJournal, showStreets, edit }: Memory) {
   return <>
     <button type="button" className="icon-button detail-close" aria-label="关闭地点回忆" onClick={close}><Icon name="close"/></button>
     <MemoryPicture key={photo} src={photo} name={name}/>
@@ -212,6 +213,7 @@ function PlaceMemory({ name, photo, tripName, subtitle, title, story, coordinate
           <Icon name="book"/><span>{book.title}{book.date && <small>{book.date}</small>}</span>
         </a>)}
         <button type="button" className={'button ' + (journals.length ? 'button-outline' : 'button-dark')} onClick={createJournal}><Icon name="plus"/>在这里写一篇新手账</button>
+        {showStreets && <button type="button" className="button button-outline" onClick={showStreets}><Icon name="map"/>查看街道地图</button>}
       </div>
       <div className="detail-actions">
         <span className="mini-location"><Icon name="pin"/>{coordinates}</span>

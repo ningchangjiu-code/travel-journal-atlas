@@ -246,8 +246,9 @@
         zoom: boundedZoom(initialView.zoom),
         zooms: [minimumZoom, maximumZoom],
         viewMode: '2D',
-        mapStyle: 'amap://styles/whitesmoke',
-        features: ['bg', 'road', 'building', 'point'],
+        mapStyle: 'amap://styles/fresh',
+        lang: 'zh_cn',
+        features: ['bg', 'road'],
         showLabel: true,
         showIndoorMap: false,
         resizeEnable: true,
@@ -280,6 +281,7 @@
       return null;
     }
 
+    let detailedFeatures = false;
     return {
       map,
       pane,
@@ -288,6 +290,10 @@
       inChina,
       sync({ lng, lat, pixelsPerDegree }) {
         const zoom = Math.log2(360 * pixelsPerDegree / 256);
+        if ((zoom >= 14.5) !== detailedFeatures) {
+          detailedFeatures = !detailedFeatures;
+          map.setFeatures(detailedFeatures ? ['bg', 'road', 'building', 'point'] : ['bg', 'road']);
+        }
         map.setZoomAndCenter(boundedZoom(zoom), boundedCenter(lng, lat), true);
       },
       project({ lng, lat }) {

@@ -53,6 +53,7 @@
     scaleIndicator: $('map-scale'),
     attribution: $('map-attribution'),
     streetAttribution: $('map-street-attribution'),
+    provinceCenters,
   });
 
   function element(tag, className, value) {
@@ -281,6 +282,8 @@
       })),
       close: () => closeDetail(),
       createJournal: () => createLocationJournal(place),
+      showStreets: preview && place.cityTarget && (map.streetTiles || window.loadTravelAMap)
+        ? () => exploreLocation(place, { isCurrent: () => state.preview === place }) : undefined,
       edit: state.legacyPlaces.some(old => old.id === place.id) ? () => openPlaceDialog(place) : undefined
     });
     detail.style.setProperty('--detail-color', trip?.color || 'var(--brick)');
@@ -316,17 +319,19 @@
     $('detail-title').focus({ preventScroll: true });
   }
 
-  async function exploreLocation(place, { picking = false, immediate = false, allowFallback = false, isCurrent = () => true } = {}) {
+  async function exploreLocation(place, {
+    picking = false, panorama = false, immediate = false, allowFallback = false, isCurrent = () => true
+  } = {}) {
     const china = place.cityTarget || map.onChinaLand(place, true);
-    const online = china ? await map.connectOnline() : null;
+    const online = china && !panorama ? await map.connectOnline() : null;
     if (!isCurrent()) return false;
     const detailed = china && Boolean(online || map.streetTiles);
-    if (detailed) setMapScope('china');
+    if (panorama || detailed) setMapScope('china');
     else if (allowFallback && !china) setMapScope('world');
     else return false;
     const offsetX = picking || mobile.matches ? 0 : Math.min(detail.offsetWidth / 2 + 16, map.width * .23);
     const offsetY = !picking && mobile.matches ? Math.min(detail.offsetHeight * .27, map.height * .18) : 0;
-    map.locate(place, { offsetX: -offsetX, offsetY: -offsetY, picking, geographicOnly: !detailed, immediate });
+    map.locate(place, { offsetX: -offsetX, offsetY: -offsetY, picking, panorama, geographicOnly: !detailed, immediate });
     return true;
   }
 
@@ -348,7 +353,9 @@
     revealPreview();
     renderMap();
     const preview = state.preview;
-    if (!await exploreLocation(preview, { allowFallback: true, isCurrent: () => state.preview === preview })) return;
+    await exploreLocation(preview, {
+      panorama: Boolean(preview.cityTarget), allowFallback: true, isCurrent: () => state.preview === preview
+    });
   }
 
   function focusMap(id) {
