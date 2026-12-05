@@ -100,6 +100,11 @@ function createCollaboration({ directory, editor, siteOrigin, trustLocalProxy })
     if (!rooms.has(id)) rooms.set(id, {peers: new Map(), leases: new Map()});
     return rooms.get(id);
   }
+  function releaseClient(room, client) {
+    for (const [key, lease] of room.leases) {
+      if (lease.client === client) room.leases.delete(key);
+    }
+  }
   function broadcast(room, message, exclude) {
     for (const [client, peer] of room.peers) {
       if (peer.response && client !== exclude) event(peer.response, message);
@@ -122,6 +127,7 @@ function createCollaboration({ directory, editor, siteOrigin, trustLocalProxy })
     for (const [client, peer] of room.peers) {
       if (peer.expires <= now) {
         room.peers.delete(client);
+        releaseClient(room, client);
         peer.response?.end();
         changed = true;
       }
@@ -370,13 +376,14 @@ function createCollaboration({ directory, editor, siteOrigin, trustLocalProxy })
     if (action === 'events' && method === 'GET') {
       const old = room.peers.get(client);
       if (old && (old.account.id !== account.id || old.account.hash !== account.hash)) reject(403, '无权访问该创作会话');
-      old?.response?.end();
       const peer = {account, response, seen: 0, expires: Date.now() + leaseTime, selection: {}};
       room.peers.set(client, peer);
+      old?.response?.end();
       response.writeHead(200, {'Content-Type':'text/event-stream; charset=utf-8', 'Cache-Control':'no-cache, no-transform', 'X-Accel-Buffering':'no'});
       response.on('close', () => {
         if (room.peers.get(client) !== peer || !peer.response) return;
-        peer.response = null;
+        room.peers.delete(client);
+        releaseClient(room, client);
         presence(room);
       });
       event(response, {type: 'snapshot', ...snapshot(book, account)});
@@ -432,7 +439,7 @@ function createCollaboration({ directory, editor, siteOrigin, trustLocalProxy })
       return {};
     }
     if (action === 'bye') {
-      for (const [key, lease] of room.leases) if (lease.client === client) room.leases.delete(key);
+      releaseClient(room, client);
       room.peers.delete(client);
       peer.response.end();
       presence(room);

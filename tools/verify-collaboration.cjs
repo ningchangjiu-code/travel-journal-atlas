@@ -55,7 +55,17 @@ async function run(browserA, browserB, restart) {
   const cb = await browserB.newContext({viewport:{width:1440,height:950}});
   const a = await ca.newPage();
   const b = await cb.newPage();
-  for (const [name,p] of [['A',a],['B',b]]) p.on('pageerror',error=>console.error(name,error.stack));
+  const leaseActivity = [];
+  for (const [name,p] of [['A',a],['B',b]]) {
+    p.on('pageerror',error=>console.error(name,error.stack));
+    p.on('response', async response => {
+      const action = new URL(response.url()).pathname.match(/\/api\/collab\/books\/[^/]+\/(lock|release|change|bye)$/)?.[1];
+      if (!action || (action === 'change' && response.ok())) return;
+      const params = response.request().postDataJSON() ?? {};
+      const result = response.ok() ? '' : (await response.json().catch(() => ({}))).code ?? '';
+      leaseActivity.push([phase, name, action, params.key || params.op?.kind || '', response.status(), result]);
+    });
+  }
   try {
     phase='create and invite';
     await a.goto(origin + '/#journals', {waitUntil:'domcontentloaded'});
@@ -168,13 +178,15 @@ async function run(browserA, browserB, restart) {
     await row(a,textId).click();
     await a.locator('#properties textarea').fill('由另一位创作者保存的新正文');
     await a.locator('#properties textarea').blur();
-    await saved(a);
+    await until(a,()=>document.querySelector('#coauthor-save').textContent.includes('等待对方接收'));
     await cb.setOffline(false);
     await b.locator('#coauthor-recovery').waitFor();
     await until(b,id=>document.querySelector('#page [data-layer="'+id+'"]').textContent.includes('由另一位创作者保存的新正文'),textId);
     await b.reload();
     await b.locator('#coauthor-recovery').waitFor();
     await b.getByRole('button',{name:'处理本机修改'}).waitFor();
+    await a.waitForFunction(id=>!document.querySelector('#page [data-layer="'+id+'"]').classList.contains('coauthor-locked'),
+      textId, {timeout:26000});
     console.log('PASS old edits rejected after lease expiry, latest text intact, conflict outbox survives reload');
 
     phase='background and page protection';
@@ -260,6 +272,7 @@ async function run(browserA, browserB, restart) {
   } catch(error) {
     console.error('FAILED phase:',phase, error);
     console.error('A/B URLs',a.url(),b.url());
+    console.error('Recent lock activity',leaseActivity.slice(-30));
     for (const [name,p] of [['a',a],['b',b]]) {
       console.error(name,await p.locator('body').innerText().then(x=>x.slice(0,1000)).catch(()=>'-'));
     }
