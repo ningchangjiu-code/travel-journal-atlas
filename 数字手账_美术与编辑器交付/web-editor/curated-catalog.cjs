@@ -1,5 +1,6 @@
 // Extend the original catalog after rebuilding the legacy template definitions.
 const curated = require('../manifests/assets.json');
+const materialUrl = source => source.replace(/^assets\//, 'assets/journal/');
 
 function extendCatalog(catalog) {
   const {images,assets,templates} = catalog;
@@ -26,10 +27,10 @@ function extendCatalog(catalog) {
     const {id,name,category,type,width,height,styles,image,slots,editorProps={}}=item;
     const props = {...editorProps};
     if (image && type!=='photo') props.asset=id;
-    if (image) images[id]={name,src:'../'+image};
+    if (image) images[id]={name,src:materialUrl(image)};
     if (type==='photo') {
       const frameSlots = slots.map(slot=>{
-        images[slot.maskId]={name:name+'遮罩',src:'../'+slot.mask};
+        images[slot.maskId]={name:name+'遮罩',src:materialUrl(slot.mask)};
         return {id:slot.id,shape:slot.shape,rect:slot.rect,mask:slot.maskId,z:slot.z,fit:slot.fit};
       });
       props.asset=null;
