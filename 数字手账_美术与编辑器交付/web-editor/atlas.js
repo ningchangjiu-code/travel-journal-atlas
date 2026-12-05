@@ -777,6 +777,7 @@
   }
 
   function bindEvents() {
+    $('nav-map').href = location.pathname;
     $('nav-map').addEventListener('click', event => {
       event.preventDefault();
       if (state.picking) finishPicking(null, false);

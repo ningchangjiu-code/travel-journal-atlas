@@ -16,6 +16,7 @@ const port = Number(process.env.ATLAS_PORT || 49182);
 const host = process.env.ATLAS_HOST || '127.0.0.1';
 const siteOrigin = process.env.ATLAS_SITE_ORIGIN;
 const project = '数字手账_美术与编辑器交付';
+const opening = '网站开场';
 const collaboration = createCollaboration({
   directory: process.env.ATLAS_DATA_DIR || localEnv.ATLAS_DATA_DIR || path.join(__dirname, '.atlas-data'),
   editor: path.join(__dirname, project, 'web-editor'),
@@ -72,13 +73,17 @@ async function proxyMap(request, response, url) {
 function sendFile(request, response, pathname) {
   let parts = pathname.split('/').filter(Boolean);
   if (parts.some(part => part.startsWith('.') || /[\\:\0]/.test(part))) return answer(response, 404, 'Not found');
-  if (!parts.length) parts.push('index.html');
-  if (parts[0] !== project) parts = [project, 'web-editor', ...parts];
+  const openingPage = !parts.length || (parts.length === 1 && parts[0] === 'index.html');
+  const openingAsset = parts[0] === opening;
+  if (openingPage) parts = ['index.html'];
+  else if (openingAsset && parts.length === 1) parts.push('index.html');
+  else if (!openingAsset && parts[0] !== project) parts = [project, 'web-editor', ...parts];
   if (parts.length === 2 && parts[1] === 'web-editor') parts.push('index.html');
+  if (parts.length === 3 && parts[0] === project && parts[1] === 'web-editor' && parts[2] === 'atlas.html') parts[2] = 'index.html';
   if (parts[0] === project && parts[1] === 'web-editor' && parts[2] === 'map-lab'
       && (parts.length === 3 || (parts.length === 4 && parts[3] === 'captures'))) parts.push('index.html');
   const atlasProject = parts[0] === project && parts[1] === 'web-editor';
-  const allowed = atlasProject
+  const allowed = openingPage || openingAsset || atlasProject
     || (parts[0] === project && parts[1] === 'HANDOFF.md');
   const filename = path.join(__dirname, ...parts);
   const extension = path.extname(filename);

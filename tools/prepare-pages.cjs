@@ -3,7 +3,8 @@
 const fs = require('node:fs/promises');
 const path = require('node:path');
 
-const editor = path.resolve(__dirname, '../数字手账_美术与编辑器交付/web-editor');
+const root = path.resolve(__dirname, '..');
+const editor = path.join(root, '数字手账_美术与编辑器交付/web-editor');
 const destination = path.resolve(process.argv[2] || '_site');
 const sourceArtwork = new Set(['china-environment-source.png', 'china-labelled-reference.png', 'china-painting-source.png']);
 
@@ -22,7 +23,10 @@ async function prepare() {
   await fs.mkdir(destination);
   const entries = await fs.readdir(editor, { withFileTypes: true });
   const files = entries.filter(entry => entry.isFile() && /\.(?:css|html|js|txt)$/.test(entry.name));
-  await Promise.all(files.map(entry => fs.copyFile(path.join(editor, entry.name), path.join(destination, entry.name))));
+  await Promise.all(files.map(({name}) => fs.copyFile(path.join(editor, name),
+    path.join(destination, name === 'index.html' ? 'atlas.html' : name))));
+  await fs.copyFile(path.join(root, 'index.html'), path.join(destination, 'index.html'));
+  await fs.cp(path.join(root, '网站开场'), path.join(destination, '网站开场'), {recursive: true});
   await Promise.all(['assets', 'vendor', 'map-lab'].map(directory =>
     fs.cp(path.join(editor, directory), path.join(destination, directory), {
       recursive: true,
@@ -36,8 +40,8 @@ async function prepare() {
     const file = await fs.stat(path.join(destination, src)).catch(() => null);
     if (!file?.isFile()) throw new Error(`Journal image missing from Pages build: ${src}`);
   }));
-  const mapPages = ['index.html', 'map-lab/index.html'];
-  const journalPages = ['index.html', 'journal.html'];
+  const mapPages = ['atlas.html', 'map-lab/index.html'];
+  const journalPages = ['index.html', 'atlas.html', 'journal.html'];
   for (const file of [...new Set([...mapPages, ...journalPages]), 'assets/atlas/terrain-credits.html']) {
     const target = path.join(destination, file);
     let html = await fs.readFile(target, 'utf8');

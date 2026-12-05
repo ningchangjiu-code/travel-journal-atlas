@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#f1f0eb">
+  <link rel="icon" href="data:,">
+  <title>枝间旅行手账 · 开场动画</title>
+  <link rel="preload" href="noto-serif-sc-quote.woff2" as="font" type="font/woff2" crossorigin>
+  <style>
+    @font-face {
+      font-family: "Noto Serif SC";
+      src: url("noto-serif-sc-quote.woff2") format("woff2");
+      font-style: normal;
+      font-weight: 400;
+      font-display: swap;
+    }
+    html, body { width: 100%; height: 100%; margin: 0; overflow: hidden; background: #f1f0eb; }
+    main { position: fixed; inset: 0; overflow: hidden; outline: none; user-select: none; }
+    canvas { position: absolute; inset: 0; display: block; width: 100%; height: 100%; pointer-events: none; }
+    .caption {
+      position: absolute;
+      inset-block-start: 21%;
+      inset-inline-end: 11%;
+      margin: 0;
+      font: 400 clamp(16px, 1.65vw, 27px) / 1.86 "Noto Serif SC", "Songti SC", SimSun, serif;
+      letter-spacing: .085em;
+      color: #36322f;
+      white-space: nowrap;
+      pointer-events: none;
+    }
+    .caption span { display: block; opacity: 0; }
+    @media (max-aspect-ratio: 4/5) {
+      .caption { inset-block-start: 24%; inset-inline-end: max(8%, 14px); font-size: clamp(14px, 4.15vw, 20px); }
+    }
+    @media (max-height: 580px) and (min-aspect-ratio: 4/5) {
+      .caption { inset-block-start: 12%; inset-inline-end: 8%; font-size: clamp(14px, 1.8vw, 20px); }
+    }
+  </style>
+</head>
+<body>
+  <main tabindex="0" aria-label="两只点描的手缓缓相遇，轻触后牵在一起。按空格键重播。">
+    <canvas id="paper" aria-hidden="true"></canvas>
+    <canvas id="hands" aria-hidden="true"></canvas>
+    <p class="caption" hidden><span>世界原本没有颜色，</span><span>直到我们牵起彼此的手。</span></p>
+  </main>
+  <script src="paper.js"></script>
+  <script src="hand-data.js"></script>
+  <script src="hand-model.js?v=vermilion"></script>
+  <script src="stipple.js?v=vermilion"></script>
+  <script src="thread.js"></script>
+  <script src="scene.js?v=vermilion"></script>
+</body>
+</html>

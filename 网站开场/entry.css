@@ -1,0 +1,89 @@
+:root {
+  color-scheme: light;
+  font-family: system-ui, sans-serif;
+  color: #36322f;
+  background: #f1f0eb;
+}
+
+*, *::before, *::after { box-sizing: border-box; }
+body { margin: 0; }
+button, input { font: inherit; }
+
+.opening-art {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  border: 0;
+}
+
+.opening-brand {
+  position: fixed;
+  inset-block-start: max(24px, env(safe-area-inset-top));
+  inset-inline-start: max(26px, env(safe-area-inset-left));
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.opening-brand h1 {
+  margin: 0;
+  font: 600 clamp(15px, 1.8vw, 21px)/1.3 "Songti SC", SimSun, serif;
+  letter-spacing: .13em;
+}
+
+.opening-brand span {
+  display: grid;
+  place-items: center;
+  width: 33px;
+  height: 33px;
+  border: 1px solid #853b32;
+  border-radius: 4px 3px 5px 2px;
+  color: #853b32;
+  font-family: "Songti SC", SimSun, serif;
+}
+
+.opening-controls {
+  position: fixed;
+  inset-inline: 16px;
+  inset-block-end: max(22px, calc(14vh - 40px), env(safe-area-inset-bottom));
+  display: grid;
+  justify-items: center;
+  pointer-events: none;
+}
+
+.opening-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 10px;
+  pointer-events: auto;
+}
+
+.opening-actions a, .opening-actions button {
+  display: inline-flex;
+  justify-content: center;
+  align-items: center;
+  min-height: 44px;
+  padding: 10px 20px;
+  border: 1px solid #853b32;
+  border-radius: 6px;
+  font-size: 15px;
+  line-height: 1.3;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.opening-actions .opening-start {
+  gap: 16px;
+  background: #853b32;
+  color: #fffaf3;
+}
+
+.opening-start:hover { background: #6f322c; }
+.opening-actions .opening-account { background: #f8f6ef; color: #66382f; border-color: #ad8e80; }
+.opening-account:hover { background: #eee6dc; }
+.opening-account:disabled { cursor: wait; }
+.opening-actions [hidden], .opening-status:empty { display: none; }
+.opening-actions :focus-visible { outline: 2px solid #853b32; outline-offset: 4px; }
+.opening-status { margin: 10px 0 0; color: #754139; font-size: 14px; }

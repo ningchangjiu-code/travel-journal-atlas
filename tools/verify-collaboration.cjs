@@ -67,11 +67,29 @@ async function run(browserA, browserB, restart) {
     });
   }
   try {
-    phase='create and invite';
-    await a.goto(origin + '/#journals', {waitUntil:'domcontentloaded'});
-    await a.locator('#journal-account').click();
+    phase='opening and account';
+    await a.goto(origin + '/', {waitUntil:'domcontentloaded'});
+    await a.frameLocator('.opening-art').locator('canvas#hands').waitFor();
+    await a.getByRole('button',{name:'登录 / 注册',exact:true}).click();
     await register(a,'A');
+    await a.getByRole('button',{name:'小A · 已登录',exact:true}).click();
+    await a.getByRole('button',{name:'退出登录',exact:true}).click();
+    await a.getByRole('button',{name:'登录 / 注册',exact:true}).click();
+    await a.locator('#coauthor-login').fill('atlas-e2e-a-' + suffix);
+    await a.locator('#coauthor-password').fill(credentials);
+    await a.getByRole('button',{name:'登录',exact:true}).click();
+    await a.getByRole('button',{name:'小A · 已登录',exact:true}).waitFor();
+    await a.getByRole('link',{name:'开始',exact:true}).click();
+    await a.waitForURL('**/atlas.html');
+    await a.locator('#nav-journals').click();
     await a.locator('#journal-account').filter({hasText:'小A'}).waitFor();
+    await b.goto(origin + '/', {waitUntil:'domcontentloaded'});
+    await b.getByRole('link',{name:'开始',exact:true}).click();
+    await b.waitForURL('**/atlas.html');
+    await b.getByRole('navigation',{name:'主导航'}).waitFor();
+    console.log('PASS opening animation, registration, login, retained session and guest access');
+
+    phase='create and invite';
     // Use an existing-place entry to reach the same map -> journal creation flow
     // without depending on outside tile/geocoding services.
     const place = await a.evaluate(async () => {
@@ -213,7 +231,7 @@ async function run(browserA, browserB, restart) {
     phase='map and bookshelf re-entry';
     for (const p of [a,b]) {
       await p.locator('#atlas-return').click();
-      await p.waitForURL('**/index.html?place=*');
+      await p.waitForURL('**/atlas.html?place=*');
       const mapEntry = p.locator('.detail-journal-link').filter({hasText:title});
       await mapEntry.waitFor();
       assert.equal(await p.locator('.detail-journal-link').filter({hasText:title}).count(),1);
@@ -232,7 +250,7 @@ async function run(browserA, browserB, restart) {
     phase='leave, revoke, rejoin';
     await b.locator('#coauthor-open').click();
     await b.getByRole('button',{name:'退出共同创作',exact:true}).click();
-    await b.waitForURL('**/index.html#journals');
+    await b.waitForURL('**/atlas.html#journals');
     await until(b,title=>![...document.querySelectorAll('.journal-tile')].some(x=>x.textContent.includes(title)),title);
     await a.locator('#page [data-layer="'+textId+'"]').filter({hasText:'由另一位创作者保存的新正文'}).waitFor();
     await a.locator('#coauthor-open').click();
