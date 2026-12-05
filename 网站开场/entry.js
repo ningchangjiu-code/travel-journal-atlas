@@ -12,6 +12,23 @@
     return;
   }
 
+  function revealControls() {
+    document.querySelector('.opening-controls').hidden = false;
+  }
+
+  window.addEventListener('message', event => {
+    const frame = document.querySelector('.opening-art');
+    if (event.origin === page.origin && event.source === frame?.contentWindow && event.data === 'journal-opening-finished') {
+      revealControls();
+    }
+  });
+
+  window.addEventListener('load', () => {
+    if (page.protocol === 'file:') return;
+    const frame = document.querySelector('.opening-art');
+    if (!frame.contentDocument?.querySelector('[data-opening-ready]')) revealControls();
+  });
+
   document.addEventListener('DOMContentLoaded', async () => {
     document.querySelector('#opening-start').href = atlas;
     const account = document.querySelector('#opening-account');

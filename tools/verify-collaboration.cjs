@@ -69,6 +69,8 @@ async function run(browserA, browserB, restart) {
   try {
     phase='opening and account';
     await a.goto(origin + '/', {waitUntil:'domcontentloaded'});
+    assert.equal(await a.getByRole('link',{name:'开始',exact:true}).isVisible(),false);
+    assert.equal(await a.getByRole('button',{name:'登录 / 注册',exact:true}).isVisible(),false);
     await a.frameLocator('.opening-art').locator('canvas#hands').waitFor();
     await a.getByRole('button',{name:'登录 / 注册',exact:true}).click();
     await register(a,'A');
@@ -87,7 +89,7 @@ async function run(browserA, browserB, restart) {
     await b.getByRole('link',{name:'开始',exact:true}).click();
     await b.waitForURL('**/atlas.html');
     await b.getByRole('navigation',{name:'主导航'}).waitFor();
-    console.log('PASS opening animation, registration, login, retained session and guest access');
+    console.log('PASS opening controls wait for the animation, registration, login, retained session and guest access');
 
     phase='create and invite';
     // Use an existing-place entry to reach the same map -> journal creation flow

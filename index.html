@@ -6,23 +6,24 @@
   <meta name="theme-color" content="#f1f0eb">
   <title>枝间旅行手账</title>
   <link rel="icon" href="data:,">
-  <script src="网站开场/entry.js"></script>
+  <script src="网站开场/entry.js?v=opening-finish"></script>
   <link rel="stylesheet" href="journal-collab.css">
-  <link rel="stylesheet" href="网站开场/entry.css">
+  <link rel="stylesheet" href="网站开场/entry.css?v=opening-finish">
 </head>
 <body>
-  <iframe class="opening-art" src="网站开场/index.html" title="两只手缓缓相遇的开场动画" tabindex="-1"></iframe>
   <header class="opening-brand">
     <span aria-hidden="true">枝</span>
     <h1>枝间旅行手账</h1>
   </header>
-  <main class="opening-controls">
+  <main class="opening-controls" hidden>
     <div class="opening-actions">
       <a class="opening-start" id="opening-start" href="atlas.html">开始 <span aria-hidden="true">→</span></a>
       <button class="opening-account" id="opening-account" type="button" hidden>登录 / 注册</button>
     </div>
     <p class="opening-status" id="opening-status" role="status"></p>
   </main>
+  <iframe class="opening-art" src="网站开场/index.html?v=long-thread" title="两只手缓缓相遇的开场动画" tabindex="-1"></iframe>
+  <noscript><a class="opening-controls" href="atlas.html">开始</a></noscript>
   <script src="journal-collab.js"></script>
   <script src="journal-collab-ui.js"></script>
 </body>

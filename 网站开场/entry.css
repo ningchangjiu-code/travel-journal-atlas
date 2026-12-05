@@ -19,6 +19,7 @@ button, input { font: inherit; }
 
 .opening-brand {
   position: fixed;
+  z-index: 1;
   inset-block-start: max(24px, env(safe-area-inset-top));
   inset-inline-start: max(26px, env(safe-area-inset-left));
   display: flex;
@@ -45,11 +46,20 @@ button, input { font: inherit; }
 
 .opening-controls {
   position: fixed;
+  z-index: 1;
   inset-inline: 16px;
   inset-block-end: max(22px, calc(14vh - 40px), env(safe-area-inset-bottom));
   display: grid;
   justify-items: center;
   pointer-events: none;
+}
+
+.opening-controls[hidden] { display: none; }
+noscript .opening-controls { pointer-events: auto; }
+
+@media (prefers-reduced-motion: no-preference) {
+  .opening-controls:not([hidden]) { animation: reveal-opening-controls .36s ease-out both; }
+  @keyframes reveal-opening-controls { from { opacity: 0; } to { opacity: 1; } }
 }
 
 .opening-actions {

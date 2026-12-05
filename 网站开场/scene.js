@@ -13,7 +13,8 @@
   const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
   const study = new URLSearchParams(location.search).has('study');
 
-  const endTime = 4.16;
+  const endTime = 6.24;
+  const shouldAnimate = () => Boolean(renderer) && !reducedMotion.matches;
   const clamp = (value) => Math.max(0, Math.min(1, value));
   const mix = (a, b, t) => a + (b - a) * t;
   const ease = (time, start, end) => {
@@ -64,6 +65,7 @@
   let started = performance.now();
   let frameId = 0;
   let hiddenAt = 0;
+  let finished = false;
 
   function orientation(side, time, support, hold) {
     const angles = poses[side].roll;
@@ -103,21 +105,24 @@
   }
 
   function draw(time) {
-    caption.hidden = study || time < 3.52;
+    caption.hidden = study || time < 5.45;
     if (!caption.hidden) {
-      captionLines[0].style.opacity = ease(time, 3.52, 3.98);
-      captionLines[1].style.opacity = ease(time, 3.67, endTime);
+      captionLines[0].style.opacity = ease(time, 5.45, 5.93);
+      captionLines[1].style.opacity = ease(time, 5.62, endTime);
     }
-    if (!renderer) return;
-    if (time < .026) {
-      renderer.clear();
-      return;
+    if (renderer) {
+      if (time < .026) renderer.clear();
+      else {
+        // The index-touch pose stays fixed over source time 7.55–8.53.
+        const choreography = time < 1.24 ? time * 7.55 / 1.24 : mix(8.53, 17.85, clamp((time - 1.40) / .67));
+        const growth = ease(time, 1.96, 5.72);
+        renderer.draw([place(0, choreography), place(1, choreography)], study, thread.draw(growth, zoom));
+      }
     }
-
-    // The index-touch pose stays fixed over source time 7.55–8.53.
-    const choreography = time < 1.24 ? time * 7.55 / 1.24 : mix(8.53, 17.85, clamp((time - 1.40) / .67));
-    const growth = ease(time, 2.08, 3.52);
-    renderer.draw([place(0, choreography), place(1, choreography)], study, thread.draw(growth, zoom));
+    if (time === endTime && !finished) {
+      finished = true;
+      if (parent !== window) parent.postMessage('journal-opening-finished', location.origin === 'null' ? '*' : location.origin);
+    }
   }
 
   function resize() {
@@ -131,7 +136,7 @@
     renderer?.resize(width, height, dpr, centerX, centerY, zoom);
     paper.resize(width, height, dpr);
     paper.draw({time: 0, x: centerX, y: centerY, warmth: 0, spread: 0, opacity: 0});
-    draw(reducedMotion.matches ? endTime : Math.max(0, Math.min(endTime, ((hiddenAt || performance.now()) - started) / 1000)));
+    draw(shouldAnimate() ? Math.max(0, Math.min(endTime, ((hiddenAt || performance.now()) - started) / 1000)) : endTime);
   }
 
   function animate(now) {
@@ -143,8 +148,8 @@
   function replay() {
     cancelAnimationFrame(frameId);
     started = performance.now();
-    draw(reducedMotion.matches ? endTime : 0);
-    frameId = !reducedMotion.matches && !document.hidden ? requestAnimationFrame(animate) : 0;
+    draw(shouldAnimate() ? 0 : endTime);
+    frameId = shouldAnimate() && !document.hidden ? requestAnimationFrame(animate) : 0;
   }
 
   stage.addEventListener('click', replay);
@@ -163,12 +168,16 @@
       const now = performance.now();
       started += now - hiddenAt;
       hiddenAt = 0;
-      if (!reducedMotion.matches && now - started < endTime * 1000) frameId = requestAnimationFrame(animate);
+      if (shouldAnimate() && now - started < endTime * 1000) frameId = requestAnimationFrame(animate);
     }
   });
 
   window.addEventListener('resize', resize, {passive:true});
   reducedMotion.addEventListener('change', replay);
   resize();
-  if (!reducedMotion.matches && !document.hidden) frameId = requestAnimationFrame(animate);
+  stage.dataset.openingReady = '';
+  if (shouldAnimate()) {
+    if (document.hidden) hiddenAt = performance.now();
+    else frameId = requestAnimationFrame(animate);
+  }
 })();
