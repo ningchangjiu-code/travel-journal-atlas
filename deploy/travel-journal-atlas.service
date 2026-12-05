@@ -1,0 +1,27 @@
+[Unit]
+Description=Travel Journal collaboration
+After=network.target
+
+[Service]
+Type=simple
+User=travel-journal
+Group=travel-journal
+WorkingDirectory=/opt/travel-journal-atlas/current
+ExecStart=/opt/travel-journal-atlas/runtime/bin/node serve.cjs
+Environment=ATLAS_HOST=127.0.0.1
+Environment=ATLAS_PORT=49182
+Environment=ATLAS_SITE_ORIGIN=https://ningchangjiu-code.github.io
+Environment=ATLAS_DATA_DIR=/var/lib/travel-journal-atlas
+Environment=ATLAS_TRUST_LOCAL_PROXY=1
+StateDirectory=travel-journal-atlas
+StateDirectoryMode=0700
+UMask=0077
+Restart=on-failure
+RestartSec=2
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectSystem=strict
+ProtectHome=yes
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,300 @@
+const assert = require('node:assert/strict');
+const {chromium} = require(process.env.ATLAS_PLAYWRIGHT_MODULE || 'playwright');
+const {spawn} = require('node:child_process');
+const {once} = require('node:events');
+const {mkdtemp, rm} = require('node:fs/promises');
+const {tmpdir} = require('node:os');
+const {randomBytes} = require('node:crypto');
+const path = require('node:path');
+let origin;
+const until = async (p, f, arg) => p.waitForFunction(f,arg,{timeout:12000});
+const photo = {name:'travel.png',mimeType:'image/png',buffer:Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVQIHWP4z8DwHwAFgAI/ScLbtAAAAABJRU5ErkJggg==','base64')};
+const suffix = Date.now().toString(36);
+const credentials = randomBytes(24).toString('hex');
+const title = '桂林双人手账 ' + suffix;
+const register = async (page, label) => {
+  await page.getByRole('button',{name:'创建账户',exact:true}).click();
+  await page.locator('#coauthor-login').fill('atlas-e2e-' + label.toLowerCase() + '-' + suffix);
+  await page.locator('#coauthor-name').fill('小' + label);
+  await page.locator('#coauthor-password').fill(credentials);
+  await page.getByRole('button',{name:'注册并登录'}).click();
+};
+const status = p => p.locator('#status').textContent();
+const saved = p => until(p,()=>document.querySelector('#coauthor-save').textContent.includes('已保存'));
+const image = '[data-layer^="photo-"] img';
+const textLayer = '[data-layer^="text-"]';
+async function startService(directory, port) {
+  const processServer = spawn(process.execPath, [path.resolve(__dirname,'../serve.cjs')], {
+    env:{...process.env,ATLAS_DATA_DIR:directory,ATLAS_HOST:'127.0.0.1',ATLAS_PORT:String(port)},
+    stdio:['ignore','pipe','inherit']
+  });
+  try {
+    let output = '';
+    for await (const chunk of processServer.stdout.iterator({destroyOnReturn:false})) {
+      output += String(chunk);
+      const address = /Travel Atlas at (http:\/\/127\.0\.0\.1:\d+)\//.exec(output)?.[1];
+      if (address) return {processServer, address};
+    }
+    throw new Error('Test service did not start');
+  } catch (error) {
+    processServer.kill();
+    throw error;
+  }
+}
+
+async function stopService(service) {
+  if (!service || service.processServer.exitCode !== null || service.processServer.signalCode !== null) return;
+  const exit = once(service.processServer,'exit');
+  service.processServer.kill();
+  await exit;
+}
+
+let phase = 'setup';
+async function run(browserA, browserB, restart) {
+  const ca = await browserA.newContext({viewport:{width:1440,height:950}});
+  const cb = await browserB.newContext({viewport:{width:1440,height:950}});
+  const a = await ca.newPage();
+  const b = await cb.newPage();
+  for (const [name,p] of [['A',a],['B',b]]) p.on('pageerror',error=>console.error(name,error.stack));
+  try {
+    phase='create and invite';
+    await a.goto(origin + '/#journals', {waitUntil:'domcontentloaded'});
+    await a.locator('#journal-account').click();
+    await register(a,'A');
+    await a.locator('#journal-account').filter({hasText:'小A'}).waitFor();
+    // Use an existing-place entry to reach the same map -> journal creation flow
+    // without depending on outside tile/geocoding services.
+    const place = await a.evaluate(async () => {
+      const trip = await window.AtlasData.createTrip({name:'桂林之旅',color:'#697849'});
+      return window.AtlasData.savePlace({name:'桂林河畔',country:'中国',tripId:trip.id,
+        lat:25.274,lng:110.295,date:'2026-12-01',story:'山边散步'});
+    });
+    await a.reload({waitUntil:'domcontentloaded'});
+    await until(a,()=>!document.querySelector('#journal-account').hidden);
+    await a.locator('#new-journal').click();
+    await a.locator('#journal-form input[name=title]').fill(title);
+    await a.locator('#journal-form select[name=placeId]').selectOption(place.id);
+    await a.locator('#save-journal').click();
+    await a.waitForURL('**/journal.html?journal=*');
+    await a.locator('#coauthor-open').click();
+    await a.getByRole('button',{name:'生成邀请链接与二维码'}).click();
+    await a.getByRole('img',{name:'共同创作邀请二维码'}).waitFor();
+    const url = await a.getByRole('textbox',{name:'邀请链接'}).inputValue();
+    await a.getByRole('button',{name:'关闭',exact:true}).last().click();
+    phase='real second account joins';
+    await b.goto(url);
+    await register(b,'B');
+    await b.getByRole('heading',{name:title,exact:true}).waitFor();
+    await b.getByRole('button',{name:'确认加入共同创作'}).click();
+    await b.waitForURL('**/journal.html?journal=*&shared=1');
+    await until(a,()=>document.querySelector('#coauthor-avatars').textContent.includes('小'));
+    await a.locator('[title="小B · 在线"]').waitFor();
+    await b.locator('[title="小A · 在线"]').waitFor();
+    const id = new URL(a.url()).searchParams.get('journal');
+    assert.equal(new URL(b.url()).searchParams.get('journal'),id);
+    console.log('PASS two isolated browsers, invite, confirmation, shared ID, presence, QR');
+
+    phase='photo and text';
+    const chooser = a.waitForEvent('filechooser');
+    await a.locator('#add-photo-layer').click();
+    await (await chooser).setFiles(photo);
+    try { await b.locator(image).waitFor({timeout:8000}); }
+    catch(e) { throw new Error('Photo missing. A: '+await status(a)+' B: '+await status(b),{cause:e}); }
+    const photoId = await b.locator(image).first().evaluate(x=>x.closest('[data-layer]').dataset.layer);
+    await b.locator('#add-text-layer').click();
+    await b.locator('#properties textarea').fill('两个人的旅行');
+    await until(a,()=>document.querySelector('#page [data-layer^="text-"]')?.textContent.includes('两个人的旅行'));
+    const textId = await b.locator(textLayer).first().getAttribute('data-layer');
+    await b.locator('#properties textarea').blur();
+    await until(b,()=>document.querySelector('#coauthor-save').textContent.includes('对方已收到'));
+    console.log('PASS photo and text pushed, applied receipt');
+
+    phase='drag preview and locking';
+    const row = (p,id) => p.locator('#layers [data-select="'+id+'"]');
+    const layer = (p,id) => p.locator('#page [data-layer="'+id+'"]');
+    await row(a,photoId).click();
+    await row(b,photoId).click();
+    assert.equal(await layer(a,photoId).getAttribute('class').then(c=>c.includes('coauthor-locked')),false);
+    const initialX = await layer(b,photoId).evaluate(el=>el.style.left);
+    const box = await layer(a,photoId).boundingBox();
+    await a.mouse.move(box.x+box.width*.20,box.y+box.height*.91);
+    await a.mouse.down();
+    await a.mouse.move(box.x+box.width*.20-65,box.y+box.height*.91+50,{steps:8});
+    await layer(b,photoId).filter({has: b.getByText('小A · 编辑中',{exact:false})}).waitFor({timeout:8000});
+    await a.mouse.move(box.x+box.width*.20-85,box.y+box.height*.91+70,{steps:8});
+    await until(b,([id,x])=>document.querySelector('[data-layer="'+id+'"]').style.left!==x,[photoId,initialX]);
+    await b.getByRole('button',{name:'删除图层',exact:true}).click();
+    await until(b,()=>document.querySelector('#status').textContent.includes('小A 正在编辑'));
+    await row(b,'background').click();
+    const holes = await b.getByLabel('显示打孔').isChecked();
+    await b.getByLabel('显示打孔').setChecked(!holes);
+    await until(b,initial=>document.querySelector('#properties input[type="checkbox"]').checked === initial,holes);
+    await row(b,textId).click();
+    await b.locator('#properties textarea').fill('照片在移动，我在写字');
+    await until(a,([id])=>document.querySelector('#page [data-layer="'+id+'"]').textContent.includes('照片在移动'),[textId]);
+    await b.locator('#properties textarea').blur();
+    await a.mouse.up();
+    await until(b, id=>!document.querySelector('#page [data-layer="'+id+'"]').classList.contains('coauthor-locked'),photoId);
+    await row(b,photoId).click();
+    await b.getByLabel('旋转角度').fill('19');
+    await b.getByLabel('旋转角度').press('Tab');
+    await until(a,id=>document.querySelector('#page [data-layer="'+id+'"]').style.transform.includes('19deg'),photoId);
+    console.log('PASS read-only selection, live drag, layer and page lock contention, parallel edits and release');
+
+    phase='reload and offline queued edits';
+    await a.reload();
+    await a.locator('[title="小B · 在线"]').waitFor();
+    await until(a, id=>document.querySelector('#page [data-layer="'+id+'"]').style.transform.includes('19deg'),photoId);
+    await row(b,textId).click();
+    await b.locator('#properties textarea').fill('锁内编辑');
+    await until(a,id=>document.querySelector('#page [data-layer="'+id+'"]').textContent.includes('锁内编辑'),textId);
+    await cb.setOffline(true);
+    await b.locator('#properties textarea').fill('断线时暂存的文字');
+    await until(b,()=>document.querySelector('#coauthor-save').textContent.includes('修改已暂存'));
+    await cb.setOffline(false);
+    await until(a,id=>document.querySelector('#page [data-layer="'+id+'"]').textContent.includes('断线时暂存的文字'),textId);
+    await b.locator('#properties textarea').blur();
+    await saved(b);
+    console.log('PASS reload persistence and replay from real browser offline mode');
+
+    phase='expired lease protects latest saved edit';
+    await row(b,textId).click();
+    await b.locator('#properties textarea').fill('持有锁的初稿');
+    await until(a,id=>document.querySelector('#page [data-layer="'+id+'"]').textContent.includes('持有锁的初稿'),textId);
+    await cb.setOffline(true);
+    await b.locator('#properties textarea').fill('只能留在本机的旧修改');
+    await until(b,()=>document.querySelector('#coauthor-save').textContent.includes('修改已暂存'));
+    await a.waitForFunction(id=>!document.querySelector('#page [data-layer="'+id+'"]').classList.contains('coauthor-locked'),textId,{timeout:26000});
+    await row(a,textId).click();
+    await a.locator('#properties textarea').fill('由另一位创作者保存的新正文');
+    await a.locator('#properties textarea').blur();
+    await saved(a);
+    await cb.setOffline(false);
+    await b.locator('#coauthor-recovery').waitFor();
+    await until(b,id=>document.querySelector('#page [data-layer="'+id+'"]').textContent.includes('由另一位创作者保存的新正文'),textId);
+    await b.reload();
+    await b.locator('#coauthor-recovery').waitFor();
+    await b.getByRole('button',{name:'处理本机修改'}).waitFor();
+    console.log('PASS old edits rejected after lease expiry, latest text intact, conflict outbox survives reload');
+
+    phase='background and page protection';
+    await row(a,'background').click();
+    await a.getByLabel('显示打孔').setChecked(!holes);
+    await until(b,enabled=>Boolean(document.querySelector('#page .binding')) === enabled,!holes);
+    a.on('dialog', dialog=>dialog.accept());
+    b.on('dialog', dialog=>dialog.accept());
+    await b.locator('#open-assets').click();
+    await b.getByRole('searchbox',{name:'搜索素材'}).fill('黄色压花');
+    await b.locator('.material-tile[data-asset="botanical"]').click();
+    await until(a,()=>document.querySelector('#page .layer-sticker[data-layer^="added-"]'));
+    await a.locator('#open-templates').click();
+    await a.getByRole('button',{name:/使用模板 ·/}).first().click();
+    await until(b,()=>document.querySelectorAll('#page-picker option').length===2);
+    await b.locator('#page-picker').selectOption({index:1});
+    await b.locator('#replace-page-template').click();
+    await b.getByRole('button',{name:/使用模板 ·/}).nth(1).click();
+    await until(a,()=>document.querySelector('#page-picker option:nth-child(2)').textContent.includes('植物'));
+    await b.locator('#delete-page').click();
+    await until(a,()=>document.querySelectorAll('#page-picker option').length===1);
+    console.log('PASS shared page creation, template replacement, deletion');
+
+    phase='map and bookshelf re-entry';
+    for (const p of [a,b]) {
+      await p.locator('#atlas-return').click();
+      await p.waitForURL('**/index.html?place=*');
+      const mapEntry = p.locator('.detail-journal-link').filter({hasText:title});
+      await mapEntry.waitFor();
+      assert.equal(await p.locator('.detail-journal-link').filter({hasText:title}).count(),1);
+      assert.equal(new URL(await mapEntry.getAttribute('href'),origin).searchParams.get('journal'),id);
+      await mapEntry.click();
+      await p.locator('#page [data-layer="'+photoId+'"] img').waitFor();
+      await p.goto(origin+'/#journals', {waitUntil:'domcontentloaded'});
+      const shelf = p.locator('.journal-tile').filter({hasText:title});
+      await shelf.waitFor();
+      assert.equal(await p.locator('.journal-tile').filter({hasText:title}).count(),1);
+      await shelf.click();
+      await p.locator('#page [data-layer="'+textId+'"]').filter({hasText:'由另一位创作者保存的新正文'}).waitFor();
+    }
+    console.log('PASS both accounts reopen the same place and notebook from map and shelf');
+
+    phase='leave, revoke, rejoin';
+    await b.locator('#coauthor-open').click();
+    await b.getByRole('button',{name:'退出共同创作',exact:true}).click();
+    await b.waitForURL('**/index.html#journals');
+    await until(b,title=>![...document.querySelectorAll('.journal-tile')].some(x=>x.textContent.includes(title)),title);
+    await a.locator('#page [data-layer="'+textId+'"]').filter({hasText:'由另一位创作者保存的新正文'}).waitFor();
+    await a.locator('#coauthor-open').click();
+    await a.getByRole('button',{name:'生成邀请链接与二维码'}).click();
+    const revoked = await a.getByRole('textbox',{name:'邀请链接'}).inputValue();
+    await a.getByRole('button',{name:'收回邀请',exact:true}).click();
+    await a.getByText('邀请已收回。').waitFor();
+    await b.goto(revoked);
+    await b.getByText('邀请已过期或已收回').waitFor();
+    await a.getByRole('button',{name:'生成邀请链接与二维码'}).click();
+    const newInvite = await a.getByRole('textbox',{name:'邀请链接'}).inputValue();
+    await b.goto(newInvite);
+    if (!await b.getByRole('button',{name:'确认加入共同创作'}).isVisible()) await b.reload();
+    await b.getByRole('button',{name:'确认加入共同创作'}).click();
+    await b.waitForURL('**/journal.html?journal=*&shared=1');
+    await b.locator('#page [data-layer="'+textId+'"]').filter({hasText:'由另一位创作者保存的新正文'}).waitFor();
+    console.log('PASS guest leaves without deleting shared content, owner revokes invitation, guest rejoins same notebook');
+    phase=restart ? 'server restart' : 'public site sign-in and reopen';
+    if (restart) await restart();
+    await a.reload({waitUntil:'domcontentloaded'});
+    await b.reload({waitUntil:'domcontentloaded'});
+    await a.locator('[title="小B · 在线"]').waitFor();
+    await b.locator('[title="小A · 在线"]').waitFor();
+    for (const page of [a,b]) {
+      await page.locator('#page [data-layer="'+textId+'"]').filter({hasText:'由另一位创作者保存的新正文'}).waitFor();
+      assert.equal(new URL(page.url()).searchParams.get('journal'),id);
+    }
+    console.log(restart ? 'PASS account access, membership and durable content survive a Node service restart'
+      : 'PASS both browsers can reopen the public notebook and reconnect');
+
+    phase='owner removes the guest';
+    await a.locator('#coauthor-open').click();
+    await a.getByRole('button',{name:'移除协作者'}).click();
+    await until(b,()=>document.querySelector('#coauthor-save').textContent.includes('已断开共同创作'));
+    await a.locator('#page [data-layer="'+textId+'"]').filter({hasText:'由另一位创作者保存的新正文'}).waitFor();
+    console.log('PASS removal closes the guest session and retains their work');
+  } catch(error) {
+    console.error('FAILED phase:',phase, error);
+    console.error('A/B URLs',a.url(),b.url());
+    for (const [name,p] of [['a',a],['b',b]]) {
+      console.error(name,await p.locator('body').innerText().then(x=>x.slice(0,1000)).catch(()=>'-'));
+    }
+    throw error;
+  } finally {
+    if (process.env.ATLAS_TEST_URL) console.log('Public verification test run:', suffix);
+  }
+}
+
+async function main() {
+  const directory = await mkdtemp(path.join(tmpdir(),'branch-journal-test-'));
+  let service;
+  let browserA;
+  let browserB;
+  try {
+    if (process.env.ATLAS_TEST_URL) {
+      origin = new URL(process.env.ATLAS_TEST_URL).href.replace(/\/$/, '');
+    } else {
+      service = await startService(directory,0);
+      origin = service.address;
+    }
+    browserA = await chromium.launch({channel:process.env.ATLAS_TEST_BROWSER_A || 'chrome',headless:true});
+    browserB = await chromium.launch({channel:process.env.ATLAS_TEST_BROWSER_B || 'msedge',headless:true});
+    await run(browserA,browserB,service ? async () => {
+      await stopService(service);
+      service = await startService(directory,new URL(origin).port);
+    } : null);
+  } finally {
+    await Promise.allSettled([browserA?.close(),browserB?.close()]);
+    await stopService(service);
+    await rm(directory,{recursive:true,force:true});
+  }
+}
+
+main().catch(error => {
+  console.error(error);
+  process.exitCode = 1;
+});

@@ -4,13 +4,15 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="theme-color" content="#f5f0e5">
+  <meta name="referrer" content="no-referrer">
   <title>旅行手账 · 创作台</title>
   <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="journal-collab.css">
 </head>
 <body>
   <header class="appbar">
     <div class="brand">
-      <a id="atlas-return" href="index.html#journals" hidden><span aria-hidden="true">←</span><span>回到地图</span></a>
+      <a id="atlas-return" href="index.html#journals" aria-label="回到地图" hidden><span aria-hidden="true">←</span><span>回到地图</span></a>
       <span class="brand-mark" aria-hidden="true">✳</span><span class="brand-label">手账工坊</span>
     </div>
     <div class="history">
@@ -18,6 +20,10 @@
       <button id="redo" type="button" title="重做 (Ctrl/⌘ Shift Z)" aria-label="重做">↷</button>
     </div>
     <div class="actions">
+      <div class="coauthor-strip" id="coauthor-strip" hidden>
+        <div id="coauthor-avatars" class="coauthor-avatars"></div>
+        <button id="coauthor-open" type="button" class="coauthor-button">一起写</button>
+      </div>
       <button id="save-travel-journal" class="primary" type="button" hidden>保存手账</button>
       <button id="import" type="button">打开工程</button>
       <button id="export" class="primary" type="button">导出工程</button>
@@ -36,9 +42,17 @@
       <section class="notebook-nav">
         <label for="page-picker">手账页面 <small id="page-count"></small></label>
         <select id="page-picker"></select>
+        <div class="page-actions">
+          <button id="replace-page-template" type="button" class="control-button">更换本页模板</button>
+          <button id="delete-page" type="button" class="control-button">删除本页</button>
+        </div>
       </section>
       <section class="layers-section">
         <div class="section-head"><h2>图层</h2><span id="layer-count"></span></div>
+        <div class="layer-tools">
+          <button id="add-text-layer" type="button" class="control-button">＋ 文字</button>
+          <button id="add-photo-layer" type="button" class="control-button">＋ 照片</button>
+        </div>
         <div class="layer-list" id="layers"></div>
       </section>
     </aside>
@@ -68,7 +82,12 @@
         </div>
       </div>
       <div class="deskbar">
-        <span id="status" role="status" aria-live="polite"></span>
+        <div class="coauthor-desk">
+          <span id="status" role="status" aria-live="polite"></span>
+          <span class="coauthor-note" id="coauthor-presence" hidden></span>
+          <span class="coauthor-save" id="coauthor-save" role="status" hidden></span>
+          <button class="coauthor-button" id="coauthor-recovery" type="button" hidden>处理本机修改</button>
+        </div>
         <div class="zoom">
           <button id="minus" type="button" aria-label="缩小">−</button>
           <button id="fit" type="button" title="适应画布" aria-label="适应画布"></button>
@@ -99,9 +118,13 @@
   <input id="image-file" type="file" accept="image/*" hidden>
   <input id="project-file" type="file" accept=".json,application/json" hidden>
   <script src="preset.js?v=journal-assets"></script>
-  <script src="models.js"></script>
+  <script src="models.js?v=collaboration"></script>
   <script src="gestures.js"></script>
-  <script src="journal-store.js"></script>
-  <script src="editor.js"></script>
+  <script src="journal-store.js?v=collaboration"></script>
+  <script src="journal-operations.js"></script>
+  <script src="journal-collab.js"></script>
+  <script src="vendor/qrcode-generator.min.js"></script>
+  <script src="journal-collab-ui.js"></script>
+  <script src="editor.js?v=collaboration"></script>
 </body>
 </html>

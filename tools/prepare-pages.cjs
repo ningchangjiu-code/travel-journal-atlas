@@ -7,12 +7,18 @@ const editor = path.resolve(__dirname, '../数字手账_美术与编辑器交付
 const destination = path.resolve(process.argv[2] || '_site');
 const sourceArtwork = new Set(['china-environment-source.png', 'china-labelled-reference.png', 'china-painting-source.png']);
 
-async function prepare() {
-  const setting = process.env.ATLAS_AMAP_SERVICE_ORIGIN?.trim();
+function publicOrigin(name) {
+  const setting = process.env[name]?.trim();
   const service = setting ? new URL(setting) : null;
   if (service && (service.protocol !== 'https:' || service.origin !== setting.replace(/\/$/, ''))) {
-    throw new Error('ATLAS_AMAP_SERVICE_ORIGIN must be an HTTPS origin');
+    throw new Error(name + ' must be an HTTPS origin');
   }
+  return service?.origin || 'off';
+}
+
+async function prepare() {
+  const mapService = publicOrigin('ATLAS_AMAP_SERVICE_ORIGIN');
+  const collaboration = publicOrigin('ATLAS_COLLAB_SERVICE_ORIGIN');
   await fs.mkdir(destination);
   const entries = await fs.readdir(editor, { withFileTypes: true });
   const files = entries.filter(entry => entry.isFile() && /\.(?:css|html|js|txt)$/.test(entry.name));
@@ -30,12 +36,13 @@ async function prepare() {
     const file = await fs.stat(path.join(destination, src)).catch(() => null);
     if (!file?.isFile()) throw new Error(`Journal image missing from Pages build: ${src}`);
   }));
-  const content = service?.origin || 'off';
-  const pages = ['index.html', 'map-lab/index.html'];
-  for (const file of [...pages, 'assets/atlas/terrain-credits.html']) {
+  const mapPages = ['index.html', 'map-lab/index.html'];
+  const journalPages = ['index.html', 'journal.html'];
+  for (const file of [...new Set([...mapPages, ...journalPages]), 'assets/atlas/terrain-credits.html']) {
     const target = path.join(destination, file);
     let html = await fs.readFile(target, 'utf8');
-    if (pages.includes(file)) html = html.replace('</head>', `  <meta name="atlas-amap-service" content="${content}">\n</head>`);
+    if (mapPages.includes(file)) html = html.replace('</head>', `  <meta name="atlas-amap-service" content="${mapService}">\n</head>`);
+    if (journalPages.includes(file)) html = html.replace('</head>', `  <meta name="journal-collab-service" content="${collaboration}">\n</head>`);
     await fs.writeFile(target, html.replace(/(?: · )?<a href="[^"]*captures\/">[^<]*<\/a>/, ''));
   }
   await fs.writeFile(path.join(destination, '.nojekyll'), '');

@@ -6,7 +6,12 @@
   const currentTemplate = () => model.templates.get(doc.templateId);
   const {numberIn,parseProject} = model;
   const journalStore = window.JournalStore;
-  const journalId = new URLSearchParams(location.search).get('journal') || journalStore.legacyId;
+  const service = window.JournalCollab;
+  const collaborationUI = window.JournalCollabUI;
+  const operations = window.JournalOperations;
+  const params = new URLSearchParams(location.search);
+  const journalId = params.get('journal') || journalStore.legacyId;
+  const inviteToken = new URLSearchParams(location.hash.slice(1)).get('invite');
   const atlasEditor = /\/journal\.html$/i.test(location.pathname);
   const $ = (id) => document.getElementById(id);
   const page = $('page');
@@ -25,7 +30,6 @@
   const backgroundId = 'background';
   const maxProjectBytes = 100 * 1024 * 1024;
   let doc = model.createPage(catalog.templates[0].id);
-  let pageCounter = 0;
   let activeEntry = {id:'initial',document:doc,undo,redo};
   let pages = [activeEntry];
   let initialPage = true;
@@ -52,9 +56,16 @@
   let searchFilter = '';
   let assetLimit = 40;
   let browseMode = 'templates';
-  let nextMaterialId = 0;
   let galleryObserver = null;
   let suppressClickUntil = 0;
+  let collaboration;
+  let account;
+  let replacingTemplate = false;
+  let sharedReady = false;
+  const fieldSessions = new WeakMap();
+  const peerPreviews = new Map();
+  const sharedUndo = [];
+  const sharedRedo = [];
   const guideX = element('div','alignment-guide guide-x');
   const guideY = element('div','alignment-guide guide-y');
   const selectionBox = element('div','selection-box');
@@ -68,7 +79,7 @@
   guideX.hidden = guideY.hidden = selectionBox.hidden = true;
 
 
-  function pageEntry(document, id = 'page-' + Date.now().toString(36) + '-' + (++pageCounter).toString(36)) {
+  function pageEntry(document, id = 'page-' + randomId()) {
     return {id,document,undo:[],redo:[]};
   }
 
@@ -83,6 +94,7 @@
     fieldInHistory = null;
     zoomMode = 'fit';
     renderAll();
+    collaboration?.select(entry.id, null);
     if(!matchMedia('(prefers-reduced-motion: reduce)').matches) {
       page.parentElement.animate([{opacity:.55,translate:'0 8px'},{opacity:1,translate:'0 0'}],
         {duration:230,easing:'cubic-bezier(.18,.75,.25,1)'});
@@ -99,6 +111,7 @@
     }));
     picker.value = activeEntry.id;
     $('page-count').textContent = pages.length + ' 页';
+    $('delete-page').disabled = pages.length < 2;
   }
 
   function notebookSnapshot() {
@@ -391,11 +404,57 @@
   }
 
   function getLayer(id) { return doc.layers.find((layer) => layer.id === id); }
+  function randomId() {
+    return Array.from(crypto.getRandomValues(new Uint8Array(12)), byte => byte.toString(16).padStart(2,'0')).join('');
+  }
+
+  function coauthorMarks() {
+    if (!collaboration) return;
+    const peers = collaboration.peers.filter(peer => peer.id !== account.id);
+    const locks = collaboration.locks.filter(lock => lock.client !== collaboration.client);
+    const activePeers = [...new Map(peers.map(peer => [peer.id,peer])).values()];
+    const avatars = $('coauthor-avatars');
+    const partner = activePeers[0] ?? collaboration.metadata?.partner;
+    avatars.replaceChildren(...[account, partner].filter(Boolean).map(user => {
+      const online = user.id === account.id ? collaboration.live : activePeers.some(peer => peer.id === user.id);
+      const node = element('span','coauthor-avatar' + (online ? ' is-online' : '') + (user.id === account.id ? '' : ' is-peer'), [...user.name].slice(0,2).join(''));
+      node.title = user.name + (online ? ' · 在线' : ' · 不在线');
+      node.setAttribute('aria-label', node.title);
+      return node;
+    }));
+    const presence = $('coauthor-presence');
+    const peerLock = locks.find(lock => lock.user.id !== account.id);
+    const [, lockPage, lockLayer] = peerLock?.key.split('/') ?? [];
+    const lockName = pages.find(entry => entry.id === lockPage)?.document.layers.find(layer => layer.id === lockLayer)?.name;
+    presence.hidden = !activePeers.length && !notebook?.guest;
+    presence.textContent = peerLock && activePeers.some(peer => peer.id === peerLock.user.id)
+      ? peerLock.user.name + ' · 正在编辑' + (lockName ? '「' + lockName + '」' : '手账')
+      : activePeers.length ? activePeers[0].name + ' · 在线' : (partner?.name || '创作伙伴') + ' · 已离开';
+    for (const [id,node] of visibleNodes) {
+      const peer = peers.find(user => user.page === activeEntry.id && user.layer === id);
+      const lock = locks.find(item => item.key === 'layer/' + activeEntry.id + '/' + id
+        || (id === backgroundId && item.key === 'page/' + activeEntry.id));
+      const owner = lock?.user ?? peer ?? (id === selected ? account : null);
+      node.classList.toggle('coauthor-selected', Boolean(peer));
+      node.classList.toggle('coauthor-locked', Boolean(lock));
+      const previousTag = node.querySelector(':scope > .coauthor-layer-tag');
+      if (!owner) previousTag?.remove();
+      else {
+        const tag = previousTag ?? element('span','coauthor-layer-tag');
+        tag.classList.toggle('is-self', owner.id === account.id);
+        tag.textContent = owner.name + (lock ? ' · 编辑中' : '');
+        if (peer && lock && peer.id !== lock.user.id) tag.textContent += ' · ' + peer.name;
+        if (id === selected && owner.id !== account.id) tag.textContent += ' · ' + account.name;
+        if (!previousTag) node.append(tag);
+      }
+    }
+  }
 
   function selectionStyles() {
     for (const [id,node] of visibleNodes) node.classList.toggle('is-selected',id === selected);
     for (const button of layerList.children) button.setAttribute('aria-current',String(button.dataset.select === selected));
     syncSelectionBox();
+    coauthorMarks();
   }
 
   function select(id, reveal = false, slot = null) {
@@ -405,6 +464,8 @@
     selected = id;
     activeSlot = nextSlot;
     cropMode = false;
+    for (const input of properties.querySelectorAll('input,textarea')) finishField(input);
+    collaboration?.select(activeEntry.id, id);
     selectionStyles();
     renderInspector();
     if (reveal) layerList.querySelector('[aria-current="true"]')?.scrollIntoView({block:'nearest',inline:'nearest'});
@@ -435,11 +496,15 @@
   }
 
   function updateHistory() {
-    $('undo').disabled = !undo.length;
-    $('redo').disabled = !redo.length;
+    $('undo').disabled = !(collaboration ? sharedUndo : undo).length;
+    $('redo').disabled = !(collaboration ? sharedRedo : redo).length;
   }
 
   function restoreHistory(from, to) {
+    if (collaboration) {
+      void sharedHistory(from === undo ? sharedUndo : sharedRedo, from === undo ? sharedRedo : sharedUndo);
+      return;
+    }
     if (!from.length) return;
     to.push(doc);
     doc = from.pop();
@@ -449,7 +514,85 @@
     queueDraft();
   }
 
-  function commit(change, message) {
+  function operationValue(op) {
+    const entry = pages.find(item => item.id === op.page);
+    if (op.kind === 'notebook') return notebookSnapshot();
+    if (op.kind === 'place') return notebook.placeName;
+    if (op.kind === 'page' || op.kind === 'page-add') return entry?.document ?? null;
+    if (op.kind === 'order') return entry?.document.layers.map(item => item.id) ?? null;
+    if (op.kind === 'background') return entry?.document.background ?? null;
+    return entry?.document.layers.find(item => item.id === op.layer) ?? null;
+  }
+
+  function recordShared(op, previous) {
+    if (JSON.stringify(previous) === JSON.stringify(op.value)) return;
+    const inverse = {...op, value:previous};
+    if (op.kind === 'layer-add') inverse.kind = 'layer';
+    if (op.kind === 'page-add') inverse.kind = 'page';
+    if (op.kind === 'layer' && op.value === null) inverse.kind = 'layer-add';
+    if (op.kind === 'page' && op.value === null) inverse.kind = 'page-add';
+    sharedUndo.push({redo:structuredClone(op), undo:structuredClone(inverse)});
+    if (sharedUndo.length > 32) sharedUndo.shift();
+    sharedRedo.length = 0;
+    updateHistory();
+  }
+
+  function sameValue(a, b) {
+    return JSON.stringify(a) === JSON.stringify(b);
+  }
+
+  async function sharedHistory(from, to) {
+    const entry = from.at(-1);
+    if (!entry) return;
+    const reversing = from === sharedUndo;
+    const op = reversing ? entry.undo : entry.redo;
+    const expected = reversing ? entry.redo.value : entry.undo.value;
+    try {
+      await runShared(op, hold => {
+        if (!sameValue(operationValue(op), expected)) throw new Error('这里已有新的编辑，无法撤销这一步');
+        collaboration.enqueue(op, hold);
+        from.pop();
+        to.push(entry);
+        applySharedView();
+      });
+    } catch (error) { report(error.message); }
+  }
+
+  async function runShared(op, run) {
+    if (!collaboration.live) throw new Error('连接恢复后即可继续编辑');
+    const before = structuredClone(operationValue(op));
+    const hold = op.kind === 'layer-add' || op.kind === 'page-add' ? null : await collaboration.acquireFor(op);
+    try {
+      if (hold && !sameValue(before, operationValue(op))) {
+        throw new Error('这里刚刚有了新修改，请再试一次');
+      }
+      if (op.page && !['page','page-add'].includes(op.kind) && activeEntry.id !== op.page) return;
+      return run(hold);
+    } finally { void collaboration.release(hold); }
+  }
+
+  function layerOperation(id) {
+    return id === backgroundId ? {kind:'background',page:activeEntry.id}
+      : {kind:'layer',page:activeEntry.id,layer:id};
+  }
+
+  function commit(change, message, op = layerOperation(selected)) {
+    if (collaboration) {
+      if (drag?.moved) return;
+      void runShared(op, hold => {
+        const previous = structuredClone(operationValue(op));
+        change();
+        op.value = operationValue(op);
+        if (!sameValue(previous, op.value)) {
+          recordShared(op, previous);
+          collaboration.enqueue(op, hold);
+        }
+        renderAll();
+        collaboration.select(activeEntry.id, selected);
+        if (message) report(message);
+      }).catch(error => report(error.message));
+      return;
+    }
     remember();
     change();
     fieldInHistory = null;
@@ -458,6 +601,10 @@
   }
 
   function inputChange(control, id, change, full = false) {
+    if (collaboration) {
+      changeField(control, id, change, full);
+      return;
+    }
     if (fieldInHistory !== control) {
       remember();
       fieldInHistory = control;
@@ -472,10 +619,89 @@
     queueDraft();
   }
 
-  function attachInput(input, listener) {
-    input.addEventListener('input',listener);
+  function finishField(input) {
+    const session = fieldSessions.get(input);
+    if (!session) return;
+    session.done = true;
+    if (session.hold) {
+      session.hold.inUse = false;
+      recordShared({...session.op,value:operationValue(session.op)}, session.before);
+      void collaboration.release(session.hold);
+      fieldSessions.delete(input);
+    }
+  }
+
+  function changeField(control, id, change, full) {
+    if (drag?.moved) return;
+    let session = fieldSessions.get(control);
+    const paintField = () => {
+      if (full) {
+        paint(page, doc, true);
+        selectionStyles();
+      } else {
+        updateNode(id);
+        coauthorMarks();
+      }
+    };
+    if (session?.hold && !session.done) {
+      session.change = change;
+      apply();
+      return;
+    }
+    if (session) {
+      session.change = change;
+      return;
+    }
+    const op = layerOperation(id);
+    session = {op, change, before:structuredClone(operationValue(op)), done:document.activeElement !== control};
+    fieldSessions.set(control, session);
+    void collaboration.acquireFor(op).then(hold => {
+      session.hold = hold;
+      if (session.cancelled || !sameValue(session.before, operationValue(op))
+        || op.page !== activeEntry.id || !control.isConnected || !operationValue(op)) {
+        fieldSessions.delete(control);
+        void collaboration.release(hold);
+        if (control.isConnected && !session.cancelled) {
+          report('这里刚刚有了新修改，请再试一次');
+          renderInspector();
+        }
+        return;
+      }
+      hold.inUse = true;
+      apply();
+      if (session.done) finishField(control);
+    }).catch(error => {
+      fieldSessions.delete(control);
+      report(error.message);
+      if (control.isConnected) renderInspector();
+    });
+
+    function apply() {
+      const before = structuredClone(operationValue(session.op));
+      session.change();
+      const value = operationValue(session.op);
+      if (sameValue(before, value)) return;
+      paintField();
+      collaboration.enqueue({...session.op,value}, session.hold);
+    }
+  }
+
+  function attachInput(input, listener, event = 'input') {
+    input.addEventListener(event,listener);
+    if (event === 'change' || ['color','range'].includes(input.type)) {
+      input.addEventListener('change',() => finishField(input));
+    }
     input.addEventListener('blur',() => {
       if (fieldInHistory === input) fieldInHistory = null;
+      finishField(input);
+    });
+    input.addEventListener('keydown', event => {
+      if (event.key !== 'Escape' || !fieldSessions.has(input)) return;
+      const session = fieldSessions.get(input);
+      session.cancelled = true;
+      finishField(input);
+      input.blur();
+      renderInspector();
     });
   }
 
@@ -492,7 +718,8 @@
     input.maxLength = options.maxLength ?? 200;
     input.dataset.editField = 'true';
     attachInput(input,() => {
-      inputChange(input,layer.id,() => { layer[key] = input.value; });
+      const value = input.value;
+      inputChange(input,layer.id,() => { layer[key] = value; });
     });
     return field(label,input);
   }
@@ -504,12 +731,11 @@
     input.min = min;
     input.max = max;
     input.step = 1;
-    input.addEventListener('change',() => {
+    attachInput(input,() => {
       const value = numberIn(input.valueAsNumber,layer[key],min,max);
       input.value = value;
       if (value !== layer[key]) inputChange(input,layer.id,() => {layer[key]=value;});
-    });
-    input.addEventListener('blur',() => {if (fieldInHistory === input) fieldInHistory = null;});
+    },'change');
     return field(label,input);
   }
 
@@ -537,7 +763,10 @@
     const input = element('input');
     input.type = 'color';
     input.value = data.color;
-    attachInput(input,() => inputChange(input,id,() => {data.color = input.value;},full));
+    attachInput(input,() => {
+      const value = input.value;
+      inputChange(input,id,() => {data.color = value;},full);
+    });
     return field(label,input);
   }
 
@@ -563,7 +792,7 @@
   function requestImage(id,slotId=null) {
     const layer=getLayer(id);
     const slot=slotId ?? (id===selected ? activeSlot : null) ?? layer?.frame?.slots?.[0]?.id;
-    pendingImage = {id,slot,model:doc};
+    pendingImage = {id,slot,model:doc,page:activeEntry.id};
     imageFile.value = '';
     imageFile.click();
   }
@@ -594,16 +823,18 @@
       const check = checker();
       check.checked = item.checked;
       check.setAttribute('aria-label','勾选第 ' + (index + 1) + ' 项');
-      check.addEventListener('change',() => {
-        inputChange(check,layer.id,() => { item.checked = check.checked; });
-      });
+      attachInput(check,() => {
+        const value = check.checked;
+        inputChange(check,layer.id,() => { item.checked = value; });
+      },'change');
       const input = element('input');
       input.type = 'text';
       input.maxLength = 80;
       input.value = item.text;
       input.setAttribute('aria-label','清单第 ' + (index + 1) + ' 项');
       attachInput(input,() => {
-        inputChange(input,layer.id,() => { item.text = input.value; });
+        const value = input.value;
+        inputChange(input,layer.id,() => { item.text = value; });
       });
       row.append(check,input);
       box.append(row);
@@ -618,30 +849,28 @@
     commit(() => {
       const [layer] = doc.layers.splice(index,1);
       doc.layers.splice(target,0,layer);
-    });
+    },undefined,{kind:'order',page:activeEntry.id});
   }
 
-  function newLayerId() {
-    let id;
-    do {
-      id='added-'+Date.now().toString(36)+'-'+(++nextMaterialId).toString(36);
-    } while(getLayer(id));
-    return id;
+  function newLayerId(prefix = 'added') {
+    return prefix + '-' + randomId();
   }
 
   function duplicateLayer() {
     const label=getLayer(selected);
     if(!label || doc.layers.length>=500)return;
+    const copyId = newLayerId(/^(photo|text)-[a-f0-9-]+$/.exec(label.id)?.[1]);
+    const before = doc.layers[doc.layers.indexOf(label) + 1]?.id;
     commit(()=>{
       const copy=structuredClone(label);
-      if(!copy.copyOf && !copy.id.startsWith('added-'))copy.copyOf=copy.id;
-      copy.id=newLayerId();
+      if(!copy.copyOf && !copy.id.startsWith('added-') && !/^(photo|text)-[a-f0-9-]+$/.test(copy.id))copy.copyOf=copy.id;
+      copy.id=copyId;
       copy.x+=22;
       copy.y+=22;
       doc.layers.splice(doc.layers.indexOf(label)+1,0,copy);
       selected=copy.id;
       cropMode=false;
-    },'已复制图层');
+    },'已复制图层',{kind:'layer-add',page:activeEntry.id,layer:copyId,before});
   }
 
   function deleteSelected() {
@@ -650,7 +879,7 @@
     commit(() => {
       doc.layers = doc.layers.filter((item) => item.id !== layer.id);
       selected = null;
-    },'已删除「' + layer.name + '」');
+    },'已删除「' + layer.name + '」',{...layerOperation(layer.id),before:doc.layers[doc.layers.indexOf(layer)+1]?.id});
   }
 
   function renderInspector() {
@@ -662,7 +891,10 @@
       const config = doc.background;
       const check = checker();
       check.checked = Boolean(config.holes);
-      check.addEventListener('change',() => inputChange(check,backgroundId,() => {config.holes=check.checked ? (currentTemplate().background.holes || true) : false;},true));
+      attachInput(check,() => {
+        const holes = check.checked ? (currentTemplate().background.holes || true) : false;
+        inputChange(check,backgroundId,() => {config.holes=holes;},true);
+      },'change');
       const label = element('label','toggle-field');
       label.append(check,element('span','','显示打孔'));
       properties.replaceChildren(element('p','selection-name','手工纸背景'),
@@ -870,9 +1102,31 @@
     const [a,b]=drag.points.values();
     const delta=geometry.minus(a,first);
     if(!drag.moved && geometry.length(delta)*scale<4 && !b)return;
+    if (collaboration && !drag.hold) {
+      drag.latestMove = event;
+      if (drag.waiting) return;
+      const pending = drag;
+      const op = layerOperation(pending.id);
+      pending.waiting = true;
+      void collaboration.acquireFor(op).then(hold => {
+        if (drag !== pending || getLayer(pending.id) !== pending.layer) {
+          if (drag === pending) drag = null;
+          void collaboration.release(hold);
+          return;
+        }
+        pending.hold = hold;
+        hold.inUse = true;
+        updateGesture(pending.latestMove);
+        if (pending.pointerUp) endInteraction(pending.pointerUp);
+      }).catch(error => {
+        if (drag === pending) drag = null;
+        report(error.message);
+      });
+      return;
+    }
     if(!drag.moved) {
       drag.moved=true;
-      drag.before=structuredClone(doc);
+      drag.before=structuredClone(collaboration ? drag.layer : doc);
       visibleNodes.get(drag.id)?.classList.add('is-dragging');
       selectionBox.classList.add('is-working');
       try { page.setPointerCapture(event.pointerId); } catch {}
@@ -884,6 +1138,7 @@
       const zoom=b?geometry.limit(old.zoom*geometry.length(geometry.minus(b,a))/Math.max(1,geometry.length(geometry.minus(second,first))),1,3):old.zoom;
       state.crop=geometry.cropOffset(old,b?geometry.point(0,0):local,w,h,nw,nh,zoom);
       fillPhoto(img,state.crop,w,h);
+      stageGesture({crop:state.crop,slot:activeSlot});
       return;
     }
     let result;
@@ -915,15 +1170,32 @@
       node.style.transform='rotate('+layer.angle+'deg) scale('+layer.w/origin.w+','+layer.h/origin.h+')';
     }
     syncSelectionBox();
+    stageGesture(geometry.copy(drag.layer));
+  }
+
+  function stageGesture(preview) {
+    if (!collaboration) return;
+    collaboration.preview(drag.hold, preview);
+    if (performance.now() < (drag.stageAt ?? 0)) return;
+    drag.stageAt = performance.now() + 320;
+    drag.staged = collaboration.stageGesture({...layerOperation(drag.id),value:drag.layer}, drag.hold, drag.staged);
   }
 
   function endInteraction(event,cancelled=false) {
     if(!drag?.points.has(event.pointerId))return;
+    if (drag.waiting && !drag.hold && !cancelled) {
+      drag.pointerUp = event;
+      return;
+    }
     const finished=drag;
     drag=null;
+    if (finished.hold) finished.hold.inUse = false;
     guideX.hidden=guideY.hidden=true;
     selectionBox.classList.remove('is-working');
-    if(!finished.moved)return;
+    if(!finished.moved) {
+      void collaboration?.release(finished.hold);
+      return;
+    }
     suppressClickUntil=performance.now()+130;
     const {layer,origin,crop,id}=finished;
     visibleNodes.get(id)?.classList.remove('is-dragging');
@@ -932,6 +1204,9 @@
       if(finished.font!==null)layer.fontSize=finished.font;
       if(crop)crop.state.crop=crop.origin;
       updateNode(id);
+      if (finished.staged) collaboration.finishGesture(finished.staged, null, true);
+      void collaboration?.release(finished.hold);
+      coauthorMarks();
       return;
     }
     const t=currentTemplate();
@@ -947,12 +1222,22 @@
         [{left:lastPosition.x+'px',top:lastPosition.y+'px'},{left:layer.x+'px',top:layer.y+'px'}],
         {duration:210,easing:'cubic-bezier(.16,1.25,.55,1)'});
     }
-    if ((crop && Object.keys(crop.origin).some(key=>crop.state.crop[key]!==crop.origin[key]))
-      || (!crop && Object.keys(origin).some(key=>layer[key]!==origin[key]))) {
-      remember(finished.before);
+    const changed = (crop && Object.keys(crop.origin).some(key=>crop.state.crop[key]!==crop.origin[key]))
+      || (!crop && Object.keys(origin).some(key=>layer[key]!==origin[key]));
+    if (finished.staged) collaboration.finishGesture(finished.staged, layer, !changed);
+    if (changed) {
+      if (collaboration) {
+        const op = {...layerOperation(id),value:layer};
+        recordShared(op, finished.before);
+        if (!finished.staged) collaboration.enqueue(op, finished.hold);
+      } else {
+        remember(finished.before);
+        queueDraft(crop?'照片裁切已保存':'图层位置已保存');
+      }
       renderInspector();
-      queueDraft(crop?'照片裁切已保存':'图层位置已保存');
     }
+    void collaboration?.release(finished.hold);
+    coauthorMarks();
   }
 
   page.addEventListener('pointerdown',beginInteraction);
@@ -1008,6 +1293,7 @@
   layerList.addEventListener('dragend',()=>{reorderedLayer=null;});
 
   function queueDraft(message) {
+    if (collaboration) return;
     revision++;
     initialPage = false;
     draftDirty = true;
@@ -1090,32 +1376,231 @@
       const link = $('atlas-return');
       link.hidden = false;
       document.querySelector('.brand-label').textContent = '旅途手记';
-      if (metadata?.placeId) link.href = 'index.html?place=' + encodeURIComponent(metadata.placeId);
+      link.href = metadata?.placeId ? 'index.html?place=' + encodeURIComponent(metadata.placeId) : 'index.html#journals';
       if (metadata?.placeName) link.setAttribute('aria-label', '回到地图上的' + metadata.placeName);
     }
     const context = $('travel-context');
     const save = $('save-travel-journal');
-    if (save) save.hidden = !metadata?.placeId;
+    if (save) save.hidden = !metadata?.placeId || Boolean(metadata?.shared);
     const renamePlace = $('rename-travel-place');
     if (renamePlace) renamePlace.hidden = !metadata?.location;
     const info = [metadata?.placeName, metadata?.location?.region, metadata?.date].filter(Boolean);
-    if (info.length) {
-      context.textContent = info.join(' · ');
-      context.hidden = false;
-    }
+    context.textContent = info.join(' · ');
+    context.hidden = !info.length;
     if (atlasEditor) document.title = (metadata?.title ?? '手账工坊') + ' · 旅途手记';
   }
 
+  const loadingParts = [document.querySelector('.workspace'), document.querySelector('.mobile-dock'),
+    document.querySelector('.actions'), document.querySelector('.history')];
+
+  function unlockEditor(unlocked) {
+    loadingParts.forEach(node => { node.inert = !unlocked; });
+  }
+
+  function applySharedView() {
+    if (!collaboration.base) return;
+    const view = collaboration.view();
+    const current = activeEntry.id;
+    if (!sharedReady || !view.pages.some(entry => entry.id === current)) {
+      sharedReady = true;
+      if (drag) endInteraction({pointerId:drag.points.keys().next().value},true);
+      restoreNotebook(openProject({...view,activeId:view.pages.some(entry => entry.id === current) ? current : view.activeId}));
+      return;
+    }
+    const previous = new Map(pages.map(entry => [entry.id, entry]));
+    const previousPageIds = pages.map(entry => entry.id);
+    pages = view.pages.map(incoming => {
+      const existing = previous.get(incoming.id);
+      if (!existing) return pageEntry(incoming.document,incoming.id);
+      if (incoming.id !== current) existing.document = incoming.document;
+      return existing;
+    });
+    const incoming = view.pages.find(entry => entry.id === current).document;
+    if (incoming.templateId !== doc.templateId || !sameValue(incoming.background, doc.background)) {
+      if (drag) endInteraction({pointerId:drag.points.keys().next().value},true);
+      for (const input of properties.querySelectorAll('input,textarea')) finishField(input);
+      activeEntry.document = doc = incoming;
+      renderAll();
+      return;
+    }
+    const wasSelected = selected;
+    const before = new Map(doc.layers.map(layer => [layer.id, layer]));
+    const oldIds = [...before.keys()];
+    const changed = [];
+    doc.layers = incoming.layers.map(layer => {
+      const existing = before.get(layer.id);
+      if (existing && (drag?.layer === existing || sameValue(existing,layer))) return existing;
+      changed.push(layer.id);
+      return layer;
+    });
+    for (const id of oldIds) {
+      if (doc.layers.some(layer => layer.id === id)) continue;
+      visibleNodes.get(id)?.remove();
+      visibleNodes.delete(id);
+      if (id === selected) selected = null;
+    }
+    for (const id of changed) {
+      if (visibleNodes.has(id)) updateNode(id);
+      else {
+        const node = layerNode(getLayer(id));
+        visibleNodes.set(id,node);
+        page.insertBefore(node,guideX);
+      }
+    }
+    const layerOrderChanged = !sameValue(oldIds,doc.layers.map(layer => layer.id));
+    if (layerOrderChanged) {
+      doc.layers.forEach((layer,index) => { visibleNodes.get(layer.id).style.zIndex = index + 3; });
+      renderLayers();
+    }
+    if (wasSelected !== selected || changed.includes(selected)) {
+      for (const input of properties.querySelectorAll('input,textarea')) finishField(input);
+      renderInspector();
+      if (wasSelected !== selected) collaboration.select(current, selected);
+    }
+    if (!sameValue(previousPageIds,pages.map(entry => entry.id))) {
+      renderPagePicker();
+      $('canvas-index').textContent = '第 ' + (pages.indexOf(activeEntry) + 1) + ' 页';
+    }
+    selectionStyles();
+    for (const [key,values] of peerPreviews) paintPeerPreview(key,values);
+  }
+
+  function paintPeerPreview(key, values) {
+    const [,pageId,id] = key.split('/');
+    if (pageId !== activeEntry.id || !id) return;
+    const layer = getLayer(id);
+    const node = visibleNodes.get(id);
+    if (!layer || !node) return;
+    setGeometry(node, {...layer,...values});
+    if (values.crop) {
+      const photo = visualCropTarget(layer, values.slot);
+      if (photo) fillPhoto(photo.img, values.crop, photo.w, photo.h);
+    } else if (!Object.keys(values).length && ['photo','stamp'].includes(layer.type)) {
+      updateNode(id);
+      coauthorMarks();
+    }
+  }
+
+  function updateCollaboration(message) {
+    if (message.type === 'access') {
+      report(message.message);
+      $('coauthor-save').textContent = '已断开共同创作';
+      if (sharedReady) {
+        $('viewport').inert = true;
+        properties.inert = true;
+      }
+      unlockEditor(true);
+      return;
+    }
+    if (message.type === 'snapshot' || message.type === 'membership' || message.type === 'change') {
+      if (collaboration.metadata && !sameValue(notebook,collaboration.metadata)) {
+        showTravelContext(collaboration.metadata);
+      }
+    }
+    if (message.type === 'snapshot' || message.type === 'change') {
+      if (message.type === 'snapshot') peerPreviews.clear();
+      if (message.op) peerPreviews.delete(operations.scope(message.op));
+      applySharedView();
+    }
+    if (message.type === 'conflict') {
+      if (message.op?.layer === selected && drag) endInteraction({pointerId:drag.points.keys().next().value},true);
+      applySharedView();
+      sharedUndo.length = sharedRedo.length = 0;
+      updateHistory();
+      report(message.message);
+    }
+    if (message.type === 'presence' || message.type === 'offline') {
+      for (const key of peerPreviews.keys()) if (!collaboration.locks.some(lock => lock.key === key)) {
+        peerPreviews.delete(key);
+        paintPeerPreview(key, {});
+      }
+    }
+    if (message.type === 'preview') {
+      peerPreviews.set(message.key, message.values);
+      paintPeerPreview(message.key, message.values);
+    } else coauthorMarks();
+    $('coauthor-save').textContent = collaboration.status();
+    $('coauthor-recovery').hidden = !collaboration.pending.some(entry => entry.conflict);
+  }
+
+  async function openShared() {
+    collaboration = new service.Notebook(journalId, account, updateCollaboration);
+    $('coauthor-save').hidden = false;
+    $('coauthor-save').textContent = '正在连接…';
+    await collaboration.open();
+  }
+
+  async function coauthorDialog() {
+    try {
+      account = await service.user() || await collaborationUI.accountDialog();
+      if (!account) return;
+      if (notebook?.shared && !collaboration) {
+        location.reload();
+        return;
+      }
+      await collaborationUI.manage({account, metadata:notebook, leave:() => location.assign('index.html#journals'),
+        share:async () => {
+          loadingParts.forEach(node => { node.inert = true; });
+          try {
+            if (!await flushDraft()) throw new Error('请先保存手账草稿');
+            const metadata = await service.request('share', {body:{metadata:notebook,snapshot:notebookSnapshot()}});
+            canSave = false;
+            showTravelContext(metadata);
+            const url = new URL(location.href);
+            url.searchParams.set('shared','1');
+            url.searchParams.delete('invite');
+            history.replaceState(null,'',url);
+            await openShared();
+            await journalStore.markShared(journalId);
+          } finally { unlockEditor(true); }
+        }});
+    } catch (error) { report(error.message); }
+  }
+
   async function startDraft() {
-    const loadingParts = [document.querySelector('.workspace'), document.querySelector('.mobile-dock'),
-      document.querySelector('.actions'), document.querySelector('.history')];
-    loadingParts.forEach(node => { node.inert = true; });
+    unlockEditor(false);
     report('正在打开手账…');
     const legacy = journalId === journalStore.legacyId;
     showTravelContext(null);
     let chooseTemplate = false;
     try {
+      if (inviteToken && service) {
+        document.querySelector('.brand-label').textContent = '旅途手记';
+        const joined = await collaborationUI.join(inviteToken);
+        if (joined) location.replace('journal.html?journal=' + encodeURIComponent(joined) + '&shared=1');
+        else report('可重新打开邀请链接加入共创');
+        return;
+      }
       const record = await journalStore.get(journalId);
+      if (!legacy && service && (params.has('shared') || record?.metadata.shared || !record || service.signedIn())) {
+        try {
+          account = await service.user();
+          if (!account && (params.has('shared') || record?.metadata.shared)) account = await collaborationUI.accountDialog();
+          if (account) {
+            const remote = await service.request('books/' + journalId);
+            showTravelContext(remote.metadata);
+            restoreNotebook(openProject(remote.snapshot));
+            sharedReady = true;
+            $('coauthor-strip').hidden = false;
+            report('');
+            await openShared();
+            if (params.has('invite')) void coauthorDialog();
+            return;
+          }
+        } catch (error) {
+          if (error.status !== 404 || params.has('shared') || record?.metadata.shared) {
+            if (error.status !== 404 && record && !record.metadata.shared && !params.has('shared')) report(error.message);
+            else {
+              report(error.message);
+              return;
+            }
+          }
+        }
+        if (params.has('shared') || record?.metadata.shared) {
+          report('登录后可打开这篇共创手账');
+          return;
+        }
+      }
       canSave = legacy || Boolean(record);
       if (!legacy && !record) {
         report('当前浏览器找不到这本手账');
@@ -1137,11 +1622,15 @@
         report('选择模板开始制作');
         chooseTemplate = true;
       }
+      if (!legacy && await service?.available()) {
+        $('coauthor-strip').hidden = false;
+        if (params.has('invite')) void coauthorDialog();
+      }
     } catch {
       report(canSave ? '手账读取遇到问题，可导出工程文件' : '此处暂时无法使用草稿，可导出工程文件');
       chooseTemplate = legacy;
     } finally {
-      loadingParts.forEach(node => { node.inert = false; });
+      unlockEditor(legacy || Boolean(canSave || collaboration));
       if (chooseTemplate) openBrowser('templates');
     }
   }
@@ -1179,7 +1668,11 @@
     if (!file || !request) return;
     try {
       const asset = await photoData(file);
-      if (doc !== request.model) return;
+      if (doc !== request.model || activeEntry.id !== request.page) return;
+      if (request.add) {
+        addBlankLayer('photo', asset);
+        return;
+      }
       const item = request.id === backgroundId ? doc.background : getLayer(request.id);
       if (!item) return;
       commit(() => {
@@ -1190,19 +1683,42 @@
           item.asset = asset;
           if (item.crop) item.crop = {x:50,y:50,zoom:1};
         }
-      },request.id === backgroundId ? '背景已更换' : '照片已替换');
+      },request.id === backgroundId ? '背景已更换' : '照片已替换',layerOperation(request.id));
     } catch (error) {
       report(error.message);
     }
   });
 
   function useTemplate(template) {
+    if (replacingTemplate) {
+      const document = model.createPage(template.id);
+      if (!confirm('更换模板会重置本页图层。继续更换？')) return;
+      commit(() => {
+        activeEntry.document = doc = document;
+        selected = null;
+        cropMode = false;
+      },'已更换本页模板',{kind:'page',page:activeEntry.id});
+      browse.close();
+      return;
+    }
     if (!initialPage && pages.length >= 250) {
       browse.close();
       report('当前手账本已达到页面数量上限');
       return;
     }
     const entry = pageEntry(model.createPage(template.id));
+    if (collaboration) {
+      const op = {kind:'page-add',page:entry.id,after:pages.at(-1).id,value:entry.document};
+      void runShared(op, hold => {
+        collaboration.enqueue(op,hold);
+        recordShared(op,null);
+        pages.push(entry);
+        activate(entry);
+        report('已新建「' + template.name + '」');
+      }).catch(error => report(error.message));
+      browse.close();
+      return;
+    }
     if (initialPage) pages = [entry];
     else pages.push(entry);
     activate(entry);
@@ -1222,16 +1738,52 @@
       commit(() => {
         doc.background = model.backgroundFor(asset.id,doc.background.holes);
         selected = backgroundId;
-      },'已更换背景');
+      },'已更换背景',layerOperation(backgroundId));
     } else {
       const template = currentTemplate();
       commit(() => {
         doc.layers.push(model.materialLayer(asset.id,template.width,template.height,id));
         selected = id;
-      },'已添加「' + asset.name + '」');
+      },'已添加「' + asset.name + '」',{kind:'layer-add',page:activeEntry.id,layer:id});
       layerList.querySelector('[aria-current="true"]')?.scrollIntoView({block:'nearest',inline:'nearest'});
     }
     browse.close();
+  }
+
+  function addBlankLayer(kind, image) {
+    if (doc.layers.length >= 500) return report('当前页已达到图层数量上限');
+    const id = newLayerId(kind);
+    const template = currentTemplate();
+    const layer = model.blankLayer(kind, template.width, template.height, id);
+    if (image) layer.asset = image;
+    commit(() => {
+      doc.layers.push(layer);
+      selected = id;
+      activeSlot = null;
+      cropMode = false;
+    },kind === 'photo' ? '已添加照片' : '已添加文字',{kind:'layer-add',page:activeEntry.id,layer:id});
+  }
+
+  function deletePage() {
+    if (pages.length < 2 || !confirm('删除这一页手账？')) return;
+    const entry = activeEntry;
+    const index = pages.indexOf(entry);
+    const remove = () => {
+      pages.splice(index,1);
+      activate(pages[Math.max(0,index-1)]);
+    };
+    if (!collaboration) {
+      remove();
+      queueDraft('已删除本页');
+      return;
+    }
+    const op = {kind:'page',page:entry.id,after:pages[index-1]?.id,first:index === 0,value:null};
+    void runShared(op, hold => {
+      if (activeEntry !== entry || pages.length < 2) return;
+      collaboration.enqueue(op,hold);
+      recordShared(op,entry.document);
+      remove();
+    }).catch(error => report(error.message));
   }
 
   function matchesQuery(parts) {
@@ -1411,6 +1963,8 @@
   }
 
   function openBrowser(mode) {
+    replacingTemplate = mode === 'replace-template';
+    if (replacingTemplate) mode = 'templates';
     if(mode!==browseMode) {
       searchFilter='';
       styleFilter='';
@@ -1447,11 +2001,27 @@
 
   $('page-picker').addEventListener('change',(event) => {
     const entry = pages.find(item => item.id === event.target.value);
-    if (!entry || entry === activeEntry) return;
+    if (!entry || entry === activeEntry || drag?.moved) return;
+    for (const input of properties.querySelectorAll('input,textarea')) finishField(input);
     activate(entry);
     queueDraft('已切换手账页');
   });
   $('open-templates').addEventListener('click',() => openBrowser('templates'));
+  $('replace-page-template').addEventListener('click',() => openBrowser('replace-template'));
+  $('delete-page').addEventListener('click',deletePage);
+  $('add-text-layer').addEventListener('click',() => addBlankLayer('text'));
+  $('add-photo-layer').addEventListener('click',() => {
+    pendingImage = {add:true,model:doc,page:activeEntry.id};
+    imageFile.value = '';
+    imageFile.click();
+  });
+  $('coauthor-open').addEventListener('click',coauthorDialog);
+  $('coauthor-recovery').addEventListener('click',() => {
+    const backup = collaboration.pending.filter(entry => entry.conflict);
+    downloadJson({format:'journal-unsynced-changes',journalId,operations:backup.map(entry => entry.op)}, '本机未同步修改.json');
+    report('已导出未同步的修改');
+    if (confirm('已导出未同步的修改。清除本机待处理记录？')) void collaboration.clearConflicts();
+  });
   $('open-assets').addEventListener('click',() => openBrowser('assets'));
   $('mobile-templates').addEventListener('click',() => openBrowser('templates'));
   $('mobile-assets').addEventListener('click',() => openBrowser('assets'));
@@ -1497,32 +2067,43 @@
     event.preventDefault();
     const name = $('travel-place-name').value.trim();
     if (!name) return;
-    showTravelContext({...notebook, placeName: name, location: {...notebook.location, name}});
+    if (collaboration) {
+      const op = {kind:'place',value:name};
+      void runShared(op, hold => collaboration.enqueue(op,hold)).catch(error => report(error.message));
+    } else {
+      showTravelContext({...notebook, placeName: name, location: {...notebook.location, name}});
+    }
     $('travel-place-name-form').hidden = true;
     $('rename-travel-place').focus();
     queueDraft();
   });
-  window.addEventListener('pagehide', () => { void flushDraft(); });
+  window.addEventListener('pagehide', () => {
+    if (drag?.moved && collaboration) endInteraction({pointerId:drag.points.keys().next().value});
+    void flushDraft();
+  });
   $('import').addEventListener('click',() => { projectFile.value = ''; projectFile.click(); });
   projectFile.addEventListener('change',async () => {
     const [file] = projectFile.files;
     if (!file) return;
     try {
       if (file.size > maxProjectBytes) throw new Error('工程文件超过 100 MB');
-      restoreNotebook(openProject(JSON.parse(await file.text())));
-      queueDraft('已打开工程');
+      const project = openProject(JSON.parse(await file.text()));
+      commit(() => restoreNotebook(project),'已打开工程',{kind:'notebook'});
     } catch (error) {
       report(error instanceof SyntaxError ? '无法读取工程文件' : error.message);
     }
   });
-  $('export').addEventListener('click',() => {
-    const blob = new Blob([JSON.stringify(notebookSnapshot(),null,2)],{type:'application/json'});
+  function downloadJson(data, name) {
+    const blob = new Blob([JSON.stringify(data,null,2)],{type:'application/json'});
     const link = element('a');
     link.href = URL.createObjectURL(blob);
-    const fileName = (notebook?.title ?? '手账本').replace(/[<>:"/\\|?*]/g,'-');
-    link.download = fileName + '.journal.json';
+    link.download = name;
     link.click();
     setTimeout(() => URL.revokeObjectURL(link.href),1000);
+  }
+  $('export').addEventListener('click',() => {
+    const fileName = (notebook?.title ?? '手账本').replace(/[<>:"/\\|?*]/g,'-');
+    downloadJson(notebookSnapshot(),fileName + '.journal.json');
     report('工程文件已导出');
   });
 
@@ -1538,7 +2119,8 @@
       deleteSelected();
     }
     if (event.key === 'Escape') {
-      if(cropMode)toggleCrop();
+      if(drag)endInteraction({pointerId:drag.points.keys().next().value},true);
+      else if(cropMode)toggleCrop();
       else if(document.body.dataset.panel)setMobilePanel(null);
       else select(null);
     }

@@ -6,6 +6,7 @@ const path = require('node:path');
 const { pipeline } = require('node:stream');
 const { Readable } = require('node:stream');
 const { parseEnv } = require('node:util');
+const { createCollaboration } = require('./collaboration.cjs');
 
 const envPath = process.env.ATLAS_ENV_FILE || path.join(__dirname, '.env.local');
 const localEnv = fs.existsSync(envPath) ? parseEnv(fs.readFileSync(envPath, 'utf8')) : {};
@@ -15,6 +16,12 @@ const port = Number(process.env.ATLAS_PORT || 49182);
 const host = process.env.ATLAS_HOST || '127.0.0.1';
 const siteOrigin = process.env.ATLAS_SITE_ORIGIN;
 const project = '数字手账_美术与编辑器交付';
+const collaboration = createCollaboration({
+  directory: process.env.ATLAS_DATA_DIR || localEnv.ATLAS_DATA_DIR || path.join(__dirname, '.atlas-data'),
+  editor: path.join(__dirname, project, 'web-editor'),
+  siteOrigin,
+  trustLocalProxy: process.env.ATLAS_TRUST_LOCAL_PROXY === '1'
+});
 const mapServices = new Map([
   ['/v4/map/styles', 'https://webapi.amap.com'],
   ['/v3/vectormap', 'https://fmap01.amap.com'],
@@ -88,7 +95,6 @@ function sendFile(request, response, pathname) {
 }
 
 const server = http.createServer(async (request, response) => {
-  if (!['GET', 'HEAD'].includes(request.method)) return answer(response, 405, 'Method not allowed');
   let url;
   let pathname;
   try {
@@ -97,6 +103,8 @@ const server = http.createServer(async (request, response) => {
   } catch {
     return answer(response, 400, 'Invalid URL');
   }
+  if (pathname.startsWith('/api/collab/')) return collaboration(request, response, pathname);
+  if (!['GET', 'HEAD'].includes(request.method)) return answer(response, 405, 'Method not allowed');
   if (siteOrigin && request.headers.origin === siteOrigin
     && (pathname === '/api/map-config' || pathname.startsWith('/_AMapService/'))) {
     response.setHeader('Access-Control-Allow-Origin', siteOrigin);
@@ -122,6 +130,6 @@ const server = http.createServer(async (request, response) => {
 });
 
 server.listen(port, host, () => {
-  console.log('Travel Atlas at http://' + host + ':' + port + '/');
+  console.log('Travel Atlas at http://' + host + ':' + server.address().port + '/');
   console.log(key && securityCode ? 'AMap configuration loaded' : 'AMap configuration unavailable');
 });

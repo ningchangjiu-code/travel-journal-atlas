@@ -8,6 +8,7 @@
   <link rel="icon" href="data:,">
   <link rel="preload" as="image" href="assets/atlas/artwork/china-scroll.webp?v=environment" fetchpriority="high">
   <link rel="stylesheet" href="atlas.css?v=map-labels">
+  <link rel="stylesheet" href="journal-collab.css">
   <link rel="stylesheet" href="atlas-relief.css">
   <link rel="stylesheet" href="vendor/maplibre-gl.css?v=5.6.1">
   <link rel="stylesheet" href="atlas-map.css?v=city-streets">
@@ -15,7 +16,7 @@
 <body>
   <div id="atlas-app"></div>
   <noscript>请启用 JavaScript 以浏览山河长卷。</noscript>
-  <script src="atlas-shell.js?v=map-labels"></script>
+  <script src="atlas-shell.js?v=collaboration"></script>
   <script src="vendor/gsap.min.js"></script>
   <script src="atlas-geography.js"></script>
   <script src="assets/atlas/lab/patches.js"></script>
@@ -26,8 +27,10 @@
   <script src="assets/atlas/china-cities.js?v=20261204-startup"></script>
   <script src="atlas-map.js?v=map-labels"></script>
   <script src="atlas-data.js?v=20261204-startup"></script>
-  <script src="journal-store.js"></script>
+  <script src="journal-store.js?v=collaboration"></script>
+  <script src="journal-collab.js"></script>
+  <script src="journal-collab-ui.js"></script>
   <script src="atlas-place-search.js?v=place-search"></script>
-  <script src="atlas.js?v=place-search"></script>
+  <script src="atlas.js?v=collaboration"></script>
 </body>
 </html>

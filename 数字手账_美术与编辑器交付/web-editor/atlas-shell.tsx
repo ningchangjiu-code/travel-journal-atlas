@@ -93,7 +93,7 @@ function AtlasShell() {
         </div>
       </section>
       <section id="journals-view" className="journals-view" aria-labelledby="journals-title" hidden>
-        <div className="section-heading"><h1 id="journals-title">我的手账</h1><button className="button button-dark" id="new-journal" type="button"><Icon name="plus"/>新建手账</button></div>
+        <div className="section-heading"><h1 id="journals-title">我的手账</h1><div className="coauthor-shelf"><button className="coauthor-button" id="journal-account" type="button" hidden>共创账户</button><button className="button button-dark" id="new-journal" type="button"><Icon name="plus"/>新建手账</button></div></div>
         <div className="journal-grid" id="journal-grid"/>
       </section>
       <p id="app-status" className="app-status" role="status" aria-live="polite" hidden/>
@@ -179,7 +179,7 @@ type Memory = {
   title?: string;
   story?: string;
   coordinates: string;
-  journals: { id: string; title: string; date: string; href: string }[];
+  journals: { id: string; title: string; date: string; href: string; collaboration?: string }[];
   close: () => void;
   createJournal: () => void;
   showStreets?: () => void;
@@ -209,9 +209,9 @@ function PlaceMemory({ name, photo, tripName, subtitle, title, story, coordinate
       {title && <h3>{title}</h3>}
       {story && <p className="detail-story">{story}</p>}
       <div className="detail-journals">
-        {journals.map(book => <a className="button button-dark detail-journal-link" key={book.id} href={book.href}>
+        {journals.map(book => <div className="detail-journal-entry" key={book.id}><a className="button button-dark detail-journal-link" href={book.href}>
           <Icon name="book"/><span>{book.title}{book.date && <small>{book.date}</small>}</span>
-        </a>)}
+        </a>{book.collaboration && <a className="coauthor-text-action" href={book.collaboration}>一起写</a>}</div>)}
         <button type="button" className={'button ' + (journals.length ? 'button-outline' : 'button-dark')} onClick={createJournal}><Icon name="plus"/>在这里写一篇新手账</button>
         {showStreets && <button type="button" className="button button-outline" onClick={showStreets}><Icon name="map"/>查看街道地图</button>}
       </div>

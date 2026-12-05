@@ -18,7 +18,8 @@ node serve.cjs
 - `atlas-amap.js` 使用高德 Web JS API 提供细节底图、按需 POI 搜索、地理编码和逆地理编码。手账关联位置统一用 WGS84 经纬度保存。
 - `assets/atlas` 提供中国和全球地形、水系和地名。初始加载中国数据及全球地形预览，切换到世界或浏览中国以外范围时加载全球详细数据。
 - `atlas-data.js` 用 IndexedDB 按条存储旅行与地点，照片在保存前缩放。旅行 ID 归属路线，地点 ID 关联手账。一处地点可以有多本手账。
-- `journal.html` 使用现有创作台。地点、旅行日期和旅行 ID 保存在手账元数据中，首次保存时与作品一起写入 IndexedDB。地图从已保存的手账和旧版足迹读取地点关系。页面通过 `?journal=手账ID` 打开。
+- `journal.html` 使用现有创作台。地点、旅行日期和旅行 ID 保存在手账元数据中。独立手账写入 IndexedDB。开启共创后，同一篇手账迁移到服务端，地图按同一地点 ID 读取手账关系。页面通过 `?journal=手账ID` 打开。
+- `journal-operations.js` 定义创作台和服务端共用的修改操作。`journal-collab.js` 接收实时事件，维护本机待同步操作，并按服务端版本安全重放。协作者收到更新后回传进度，创作台据此显示接收状态。
 - 底图、实景照片与许可证见 [地图与照片来源](assets/travel/credits.html)。
 
 ## 编辑与重绘
@@ -44,6 +45,6 @@ python tools/build-atlas-panorama.py
 
 [Footprint Atlas Template](https://github.com/pigwu/footprint-atlas-template)
 
-地点、照片和手账保存在当前浏览器与网站地址下。直接打开文件和经由本地服务器访问产生各自的数据空间。手账可以在编辑器中下载 JSON 工程。
+独立手账保存在当前浏览器与网站地址下。直接打开文件和经由本地服务器访问产生各自的数据空间。共同手账在服务端自动保存，待提交的修改在本机暂存。重连发现同一处已有新版本时，可用「处理本机修改」导出暂存内容。手账可以在编辑器中下载 JSON 工程。
 
 编辑器的素材编译和独立 HTML 导出方式见 [原编辑器交接说明](../HANDOFF.md)。

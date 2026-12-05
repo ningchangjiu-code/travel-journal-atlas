@@ -1,0 +1,474 @@
+'use strict';
+
+const path = require('node:path');
+const fs = require('node:fs');
+const { DatabaseSync } = require('node:sqlite');
+const { isIP } = require('node:net');
+const { createHash, randomBytes, scrypt, timingSafeEqual } = require('node:crypto');
+const { promisify } = require('node:util');
+const hashPassword = promisify(scrypt);
+const token = () => randomBytes(32).toString('hex');
+const digest = value => createHash('sha256').update(value).digest('hex');
+const clean = (value, length) => typeof value === 'string' ? value.trim().slice(0, length) : '';
+const day = 86_400_000;
+const leaseTime = 18_000;
+const sessionTime = 14 * day;
+const maxBody = 100 * 1024 * 1024;
+
+class RequestError extends Error {
+  constructor(status, message, code) {
+    super(message);
+    this.status = status;
+    this.code = code;
+  }
+}
+const reject = (status, message, code) => { throw new RequestError(status, message, code); };
+
+async function readBody(request, limit) {
+  if (request.headers['content-type']?.split(';')[0] !== 'application/json') reject(415, '需要 JSON 数据');
+  const chunks = [];
+  let bytes = 0;
+  for await (const chunk of request) {
+    bytes += chunk.length;
+    if (bytes > limit) reject(413, limit === maxBody ? '手账工程超过 100 MB' : '请求内容太大');
+    chunks.push(chunk);
+  }
+  try { return JSON.parse(Buffer.concat(chunks).toString('utf8')) ?? {}; }
+  catch { return reject(400, '请求格式不正确'); }
+}
+
+function createCollaboration({ directory, editor, siteOrigin, trustLocalProxy }) {
+  const operations = require(path.join(editor, 'journal-operations.js'));
+  const {createJournalModel} = require(path.join(editor, 'models.js'));
+  const {parseProject} = createJournalModel(require(path.join(editor, 'catalog.json')));
+  fs.mkdirSync(directory, {recursive: true, mode: 0o700});
+  const db = new DatabaseSync(path.join(directory, 'journals.sqlite'));
+  db.exec(`
+    PRAGMA journal_mode = WAL;
+    PRAGMA synchronous = FULL;
+    PRAGMA foreign_keys = ON;
+    CREATE TABLE IF NOT EXISTS accounts (
+      id TEXT PRIMARY KEY, login TEXT UNIQUE NOT NULL, name TEXT NOT NULL, salt TEXT NOT NULL, password TEXT NOT NULL
+    );
+    CREATE TABLE IF NOT EXISTS sessions (hash TEXT PRIMARY KEY, account TEXT NOT NULL REFERENCES accounts, expires INTEGER NOT NULL);
+    CREATE TABLE IF NOT EXISTS books (
+      id TEXT PRIMARY KEY, owner TEXT NOT NULL REFERENCES accounts, guest TEXT REFERENCES accounts,
+      metadata TEXT NOT NULL, snapshot TEXT NOT NULL, versions TEXT NOT NULL DEFAULT '{}', rev INTEGER NOT NULL DEFAULT 0
+    );
+    CREATE TABLE IF NOT EXISTS invites (hash TEXT PRIMARY KEY, book TEXT NOT NULL UNIQUE REFERENCES books, expires INTEGER NOT NULL);
+    CREATE TABLE IF NOT EXISTS changes (
+      book TEXT NOT NULL REFERENCES books, account TEXT NOT NULL REFERENCES accounts, id TEXT NOT NULL, rev INTEGER NOT NULL,
+      PRIMARY KEY (book, account, id)
+    );
+  `);
+  const query = new Map();
+  function sql(statement) {
+    if (!query.has(statement)) query.set(statement, db.prepare(statement));
+    return query.get(statement);
+  }
+  function transaction(action) {
+    db.exec('BEGIN IMMEDIATE');
+    try {
+      const result = action();
+      db.exec('COMMIT');
+      return result;
+    } catch (error) {
+      db.exec('ROLLBACK');
+      throw error;
+    }
+  }
+
+  const rooms = new Map();
+  const attempts = new Map();
+  const publicUser = account => ({id: account.id, name: account.name});
+  const bookRow = id => sql('SELECT * FROM books WHERE id = ?').get(id);
+  const meta = book => ({...JSON.parse(book.metadata), shared: true, owner: book.owner, guest: book.guest});
+  const partner = (book, account) => sql('SELECT id, name FROM accounts WHERE id = ?')
+    .get(book.owner === account.id ? book.guest : book.owner) ?? null;
+  const snapshot = (book, account) => ({metadata: {...meta(book), partner:partner(book, account)}, snapshot: JSON.parse(book.snapshot),
+    versions: JSON.parse(book.versions), revision: book.rev});
+  function membership(book) {
+    const members = sql('SELECT id, name FROM accounts WHERE id IN (?, ?)').all(book.owner, book.guest);
+    broadcast(roomFor(book.id), {type:'membership', guest:book.guest, members});
+  }
+  const member = (book, account) => book?.owner === account.id || book?.guest === account.id;
+  const event = (response, message) => {
+    if (response.writableLength > maxBody) response.destroy();
+    else response.write('data: ' + JSON.stringify(message) + '\n\n');
+  };
+  function roomFor(id) {
+    if (!rooms.has(id)) rooms.set(id, {peers: new Map(), leases: new Map()});
+    return rooms.get(id);
+  }
+  function broadcast(room, message, exclude) {
+    for (const [client, peer] of room.peers) {
+      if (peer.response && client !== exclude) event(peer.response, message);
+    }
+  }
+  function presence(room) {
+    broadcast(room, {type: 'presence',
+      peers: [...room.peers.values()].filter(peer => peer.response).map(peer => ({
+        ...publicUser(peer.account), ...peer.selection, seen: peer.seen
+      })),
+      locks: [...room.leases.entries()].map(([key, hold]) => ({key, user: publicUser(hold.account), client: hold.client}))
+    });
+  }
+  function expire(room) {
+    const now = Date.now();
+    let changed = false;
+    for (const [key, lease] of room.leases) {
+      if (lease.expires <= now) { room.leases.delete(key); changed = true; }
+    }
+    for (const [client, peer] of room.peers) {
+      if (peer.expires <= now) {
+        room.peers.delete(client);
+        peer.response?.end();
+        changed = true;
+      }
+    }
+    if (changed) presence(room);
+  }
+  setInterval(() => {
+    for (const [id, room] of rooms) {
+      expire(room);
+      for (const peer of room.peers.values()) peer.response?.write(': keepalive\n\n');
+      if (!room.peers.size && !room.leases.size) rooms.delete(id);
+    }
+    for (const [key, value] of attempts) if (value.until <= Date.now()) attempts.delete(key);
+    sql('DELETE FROM sessions WHERE expires <= ?').run(Date.now());
+  }, 5_000).unref();
+
+  function authenticate(request) {
+    const raw = /^Bearer ([a-f0-9]{64})$/.exec(request.headers.authorization || '')?.[1];
+    if (!raw) reject(401, '请先登录共同创作账户');
+    const account = sql(`SELECT a.id, a.name, s.hash FROM sessions s JOIN accounts a ON a.id = s.account
+      WHERE s.hash = ? AND s.expires > ?`).get(digest(raw), Date.now());
+    if (!account) reject(401, '登录已过期，请重新登录');
+    return account;
+  }
+
+  async function signIn(mode, request, body) {
+    const login = clean(body.login, 254).toLowerCase();
+    const name = clean(body.name, 24);
+    const password = body.password;
+    if (!/^[a-z0-9][a-z0-9._@+-]{2,79}$/.test(login) || typeof password !== 'string'
+      || password.length < 8 || password.length > 128 || (mode === 'register' && !name)) {
+      reject(400, '请填写有效的账户名、至少 8 位密码和注册昵称');
+    }
+    const address = request.socket.remoteAddress;
+    const proxied = request.headers['x-real-ip'];
+    const key = trustLocalProxy && ['127.0.0.1','::1','::ffff:127.0.0.1'].includes(address)
+      && typeof proxied === 'string' && isIP(proxied) ? proxied : address;
+    const attempt = attempts.get(key) ?? {count: 0, until: Date.now() + 60_000};
+    attempts.set(key, attempt);
+    if (++attempt.count > 20) reject(429, '尝试次数较多，请稍后再试');
+    let account = sql('SELECT * FROM accounts WHERE login = ?').get(login);
+    if (mode === 'register') {
+      if (account) reject(409, '此账户名已注册');
+      const salt = token();
+      const passwordHash = (await hashPassword(password, salt, 64)).toString('hex');
+      account = {id: randomBytes(16).toString('hex'), name};
+      if (!sql('INSERT OR IGNORE INTO accounts VALUES (?, ?, ?, ?, ?)').run(account.id, login, name, salt, passwordHash).changes) {
+        reject(409, '此账户名已注册');
+      }
+    } else {
+      const computed = await hashPassword(password, account?.salt ?? 'invalid-login', 64);
+      if (!account || !timingSafeEqual(computed, Buffer.from(account.password, 'hex'))) reject(401, '账户名或密码有误');
+    }
+    const session = token();
+    sql('INSERT INTO sessions VALUES (?, ?, ?)').run(digest(session), account.id, Date.now() + sessionTime);
+    return {user: publicUser(account), session};
+  }
+
+  function cleanMetadata(id, data, pageCount) {
+    const stamp = new Date().toISOString();
+    const placeId = clean(data?.placeId, 160) || null;
+    const placeName = clean(data?.placeName, 100);
+    const input = data?.location;
+    const metadata = {id, placeId, placeName, title: clean(data?.title, 100) || '未命名手账',
+      date: clean(data?.date, 40), createdAt: clean(data?.createdAt, 40) || stamp, updatedAt: stamp, pageCount};
+    if (placeId && Number.isFinite(input?.lat) && Math.abs(input.lat) <= 90
+      && Number.isFinite(input?.lng) && Math.abs(input.lng) <= 180) {
+      metadata.location = {lat: input.lat, lng: input.lng, openPlace: input.openPlace === true};
+      for (const key of ['name','originalName','country','province','city','district','region','adcode','address','category','providerId']) {
+        metadata.location[key] = clean(input[key], 240);
+      }
+      metadata.location.name ||= placeName;
+      metadata.tripId = clean(data.tripId, 160) || null;
+    }
+    return metadata;
+  }
+
+  function modelAction(action) {
+    try { return action(); }
+    catch (error) { return reject(422, error.message); }
+  }
+
+  function invite(raw) {
+    const row = /^[a-f0-9]{64}$/.test(raw || '') && sql('SELECT * FROM invites WHERE hash = ?').get(digest(raw));
+    if (!row || row.expires <= Date.now()) reject(410, '邀请已过期或已收回');
+    return row;
+  }
+
+  function activePeer(room, account, client) {
+    const peer = room.peers.get(client);
+    if (!peer?.response || peer.account.id !== account.id || peer.account.hash !== account.hash) {
+      reject(409, '正在重新连接共创手账', 'connection');
+    }
+    return peer;
+  }
+
+  function validateScope(key) {
+    if (typeof key !== 'string' || !/^(book|page\/[a-z0-9-]{1,96}|layer\/[a-z0-9-]{1,96}\/[a-z0-9-]{1,96})$/i.test(key)) {
+      reject(400, '编辑范围无效');
+    }
+    return key;
+  }
+
+  function busy(room, key, client, proof) {
+    for (const [otherKey, other] of room.leases) {
+      if (operations.overlaps(key, otherKey) && !(otherKey === key && other.client === client && other.token === proof)) {
+        reject(423, other.account.name + ' 正在编辑这里', 'locked');
+      }
+    }
+  }
+
+  function evict(room, matches) {
+    for (const [key, lease] of room.leases) if (matches(lease.account)) room.leases.delete(key);
+    for (const [client, peer] of room.peers) {
+      if (!matches(peer.account)) continue;
+      room.peers.delete(client);
+      if (peer.response) {
+        event(peer.response, {type: 'access'});
+        peer.response.end();
+      }
+    }
+    presence(room);
+  }
+
+  function mutate(book, room, account, client, body) {
+    const {op, expected, proof} = body;
+    if (!op || !operations.validId(op.id)) reject(400, '操作编号无效');
+    const previous = sql('SELECT rev FROM changes WHERE book = ? AND account = ? AND id = ?').get(book.id, account.id, op.id);
+    if (previous) return {revision: previous.rev};
+    const key = modelAction(() => operations.scope(op));
+    const versions = JSON.parse(book.versions);
+    for (const [target, value] of Object.entries(operations.versionsFor(op, versions))) {
+      if (expected?.[target] !== value) reject(409, '这处内容已有新版本，修改已保留在本机', 'conflict');
+    }
+    if (op.kind === 'page-add' || op.kind === 'layer-add') busy(room, key, client, null);
+    else {
+      validateScope(key);
+      const hold = room.leases.get(key);
+      if (!hold || hold.client !== client || hold.token !== proof) reject(409, '编辑租约已结束', 'lease');
+      busy(room, key, client, proof);
+    }
+    const next = modelAction(() => operations.apply(JSON.parse(book.snapshot), op, parseProject));
+    const stamp = new Date().toISOString();
+    const metadata = {...JSON.parse(book.metadata), updatedAt: stamp, pageCount: next.pages.length};
+    const revision = book.rev + 1;
+    if (op.kind === 'place') {
+      const name = clean(op.value, 100);
+      if (!metadata.location || !name) reject(422, '没有可更新的关联地点');
+      metadata.placeName = metadata.location.name = name;
+    }
+    const changed = Object.fromEntries(operations.affected(op).map(target => [target, versions[target] = revision]));
+    const content = JSON.stringify(next);
+    if (Buffer.byteLength(content) > maxBody) reject(413, '手账工程超过 100 MB');
+    transaction(() => {
+      sql('UPDATE books SET metadata = ?, snapshot = ?, versions = ?, rev = ? WHERE id = ?')
+        .run(JSON.stringify(metadata), content, JSON.stringify(versions), revision, book.id);
+      sql('INSERT INTO changes VALUES (?, ?, ?, ?)').run(book.id, account.id, op.id, revision);
+    });
+    // Send the normalized value used for persistence.
+    const document = next.pages.find(page => page.id === op.page)?.document;
+    const value = op.kind === 'layer' || op.kind === 'layer-add' ? document.layers.find(layer => layer.id === op.layer) ?? null
+      : op.kind === 'page' || op.kind === 'page-add' ? document ?? null
+      : op.kind === 'notebook' ? next : op.kind === 'background' ? document.background : op.value;
+    broadcast(room, {type: 'change', op: {...op, value}, revision, versions: changed, metadata: {...metadata, shared: true, owner: book.owner, guest: book.guest}});
+    return {revision};
+  }
+
+  async function route(request, response, suffix) {
+    const method = request.method;
+    const canIncludeProject = suffix === 'share' || /^books\/[a-z0-9-]+\/change$/i.test(suffix);
+    const body = method === 'POST' ? await readBody(request, canIncludeProject ? maxBody : 16_384) : {};
+    if (method === 'POST' && (suffix === 'login' || suffix === 'register')) return signIn(suffix, request, body);
+    if (method === 'GET' && suffix === 'config') return {enabled: true};
+    const account = authenticate(request);
+    if (suffix === 'me' && method === 'GET') return publicUser(account);
+    if (suffix === 'logout' && method === 'POST') {
+      sql('DELETE FROM sessions WHERE hash = ?').run(account.hash);
+      for (const room of rooms.values()) evict(room, user => user.hash === account.hash);
+      return {};
+    }
+    if (suffix === 'books' && method === 'GET') {
+      return sql('SELECT id, owner, guest, metadata FROM books WHERE owner = ? OR guest = ?').all(account.id, account.id).map(meta);
+    }
+    if (suffix === 'share' && method === 'POST') {
+      const id = body.metadata?.id;
+      if (!operations.validId(id) || id === 'draft') reject(400, '请从手账架打开一篇手账');
+      const existing = bookRow(id);
+      if (existing) {
+        if (existing.owner !== account.id) reject(403, '无法开启这篇手账的共创');
+        return meta(existing);
+      }
+      const project = modelAction(() => operations.validate(body.snapshot, parseProject));
+      const metadata = cleanMetadata(id, body.metadata, project.pages.length);
+      sql('INSERT INTO books (id, owner, metadata, snapshot) VALUES (?, ?, ?, ?)')
+        .run(id, account.id, JSON.stringify(metadata), JSON.stringify(project));
+      return meta(bookRow(id));
+    }
+    const inviteMatch = /^invitations\/([a-f0-9]{64})$/.exec(suffix);
+    if (inviteMatch && (method === 'GET' || method === 'POST')) {
+      const raw = inviteMatch[1];
+      const invitation = invite(raw);
+      const book = bookRow(invitation.book);
+      if (method === 'GET') return {title: meta(book).title, owner: sql('SELECT name FROM accounts WHERE id = ?').get(book.owner).name,
+        expires: invitation.expires};
+      transaction(() => {
+        if (book.owner === account.id) reject(409, '请用另一位创作者的账户加入');
+        if (book.guest) reject(409, '这篇手账已有两位创作者');
+        sql('UPDATE books SET guest = ? WHERE id = ?').run(account.id, book.id);
+        sql('DELETE FROM invites WHERE hash = ?').run(digest(raw));
+      });
+      membership(bookRow(book.id));
+      return {id: book.id};
+    }
+
+    const bookMatch = /^books\/([a-z0-9-]{1,96})(?:\/([a-z-]+))?$/i.exec(suffix);
+    if (!bookMatch) reject(404, '找不到共同创作服务');
+    const [,id, action] = bookMatch;
+    const book = bookRow(id);
+    if (!member(book, account)) reject(404, '当前账户找不到这篇共创手账');
+    const room = roomFor(id);
+    expire(room);
+    if (!action && method === 'GET') return snapshot(book, account);
+
+    if (['invite','revoke','remove','leave'].includes(action) && method === 'POST') {
+      if (action === 'leave') {
+        if (book.guest !== account.id) reject(403, '创建者可在这里移除协作者');
+      } else if (book.owner !== account.id) reject(403, '只有创建者可以管理邀请');
+      if (action === 'invite') {
+        if (book.guest) reject(409, '这篇手账已有两位创作者');
+        const raw = token();
+        const expires = Date.now() + day;
+        sql('INSERT OR REPLACE INTO invites VALUES (?, ?, ?)').run(digest(raw), id, expires);
+        return {token: raw, expires};
+      }
+      sql('DELETE FROM invites WHERE book = ?').run(id);
+      if (action !== 'revoke' && book.guest) {
+        sql('UPDATE books SET guest = NULL WHERE id = ?').run(id);
+        evict(room, user => user.id === book.guest);
+        membership(bookRow(id));
+      }
+      return {};
+    }
+
+    const client = request.headers['x-journal-client'];
+    if (!operations.validId(client)) reject(400, '缺少创作会话');
+    if (action === 'events' && method === 'GET') {
+      const old = room.peers.get(client);
+      if (old && (old.account.id !== account.id || old.account.hash !== account.hash)) reject(403, '无权访问该创作会话');
+      old?.response?.end();
+      const peer = {account, response, seen: 0, expires: Date.now() + leaseTime, selection: {}};
+      room.peers.set(client, peer);
+      response.writeHead(200, {'Content-Type':'text/event-stream; charset=utf-8', 'Cache-Control':'no-cache, no-transform', 'X-Accel-Buffering':'no'});
+      response.on('close', () => {
+        if (room.peers.get(client) !== peer || !peer.response) return;
+        peer.response = null;
+        presence(room);
+      });
+      event(response, {type: 'snapshot', ...snapshot(book, account)});
+      presence(room);
+      return;
+    }
+    if (method !== 'POST') reject(405, '请求方式无效');
+    const peer = activePeer(room, account, client);
+    if (action === 'heartbeat' || action === 'selection' || action === 'receipt') {
+      peer.expires = Date.now() + leaseTime;
+      if (action === 'heartbeat') {
+        const proofs = new Set(Array.isArray(body.proofs) ? body.proofs : []);
+        for (const lease of room.leases.values()) if (lease.client === client && proofs.has(lease.token)) lease.expires = peer.expires;
+      } else if (action === 'selection') {
+        peer.selection = {page: operations.validId(body.page) ? body.page : null, layer: operations.validId(body.layer) ? body.layer : null};
+        presence(room);
+      } else if (Number.isSafeInteger(body.revision) && body.revision > peer.seen && body.revision <= book.rev) {
+        peer.seen = body.revision;
+        broadcast(room, {type: 'receipt', user: account.id, revision: peer.seen});
+      }
+      return {};
+    }
+    if (action === 'lock') {
+      const key = validateScope(body.key);
+      busy(room, key, client, body.proof);
+      const hold = {account, client, token: token(), expires: Date.now() + leaseTime};
+      room.leases.set(key, hold);
+      presence(room);
+      return {proof: hold.token, versions: JSON.parse(book.versions)};
+    }
+    if (action === 'release' || action === 'preview') {
+      const key = validateScope(body.key);
+      const lease = room.leases.get(key);
+      if (lease?.client !== client || lease.token !== body.proof) reject(409, '编辑租约已结束', 'lease');
+      if (action === 'release') {
+        room.leases.delete(key);
+        presence(room);
+      } else {
+        const values = {};
+        for (const name of ['x','y','w','h','angle']) {
+          if (Number.isFinite(body.values?.[name]) && Math.abs(body.values[name]) < 20_000) values[name] = body.values[name];
+        }
+        if (['x','y','zoom'].every(name => Number.isFinite(body.values?.crop?.[name]))) {
+          values.slot = operations.validId(body.values.slot) ? body.values.slot : null;
+          values.crop = {
+            x: Math.min(100, Math.max(0, body.values.crop.x)),
+            y: Math.min(100, Math.max(0, body.values.crop.y)),
+            zoom: Math.min(3, Math.max(1, body.values.crop.zoom))
+          };
+        }
+        broadcast(room, {type: 'preview', key, values}, client);
+      }
+      return {};
+    }
+    if (action === 'bye') {
+      for (const [key, lease] of room.leases) if (lease.client === client) room.leases.delete(key);
+      room.peers.delete(client);
+      peer.response.end();
+      presence(room);
+      return {};
+    }
+    if (action === 'change') return mutate(book, room, account, client, body);
+    reject(404, '找不到该创作操作');
+  }
+
+  return async (request, response, pathname) => {
+    const origin = request.headers.origin;
+    const own = origin === 'http://' + request.headers.host || origin === 'https://' + request.headers.host;
+    const headers = {'Cache-Control':'no-store', 'Content-Type':'application/json; charset=utf-8',
+      'X-Content-Type-Options':'nosniff', Vary:'Origin'};
+    if (origin && (own || origin === siteOrigin)) headers['Access-Control-Allow-Origin'] = origin;
+    if (origin && !headers['Access-Control-Allow-Origin']) {
+      response.writeHead(403, headers).end();
+      return;
+    }
+    if (request.method === 'OPTIONS') {
+      response.writeHead(204, {...headers, 'Access-Control-Allow-Methods':'GET, POST, OPTIONS',
+        'Access-Control-Allow-Headers':'Authorization, Content-Type, X-Journal-Client'}).end();
+      return;
+    }
+    for (const [key, value] of Object.entries(headers)) response.setHeader(key, value);
+    try {
+      const result = await route(request, response, pathname.slice('/api/collab/'.length));
+      if (!response.headersSent) response.writeHead(200).end(JSON.stringify(result));
+    } catch (error) {
+      if (response.headersSent) return response.destroy();
+      if (!(error instanceof RequestError)) console.error('Collaboration request:', error.message);
+      response.writeHead(error.status || 500).end(JSON.stringify({
+        error: error.status ? error.message : '共同创作服务暂时不可用', code: error.code
+      }));
+    }
+  };
+}
+
+module.exports = {createCollaboration};

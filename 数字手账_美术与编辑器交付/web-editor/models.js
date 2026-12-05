@@ -43,6 +43,15 @@ function createJournalModel(catalog) {
       x:Math.round((width-w)/2),y:Math.round((height-h)/2),w,h,angle:0});
   }
 
+  function blankLayer(kind, width, height, id) {
+    const w = Math.round(width * .32);
+    const h = Math.round(height * (kind === 'photo' ? .23 : .11));
+    const common = {id, type:kind, x:Math.round((width-w)/2), y:Math.round((height-h)/2), w,h,angle:0};
+    if (kind === 'photo') return {...common,name:'旅行照片',asset:null,crop:{...center},
+      frame:{variant:'polaroid',inset:[10,10,18,10]}};
+    return {...common,name:'手写文字',text:'写下这一刻',variant:'entry',fontSize:32,color:'#435243'};
+  }
+
   function backgroundFor(assetId, holes) {
     const asset = catalog.assets[assetId];
     if (asset?.type !== 'background') throw new Error('找不到该背景');
@@ -90,10 +99,12 @@ function createJournalModel(catalog) {
       if (!item || typeof item.id !== 'string' || !/^[a-z0-9-]{1,96}$/i.test(item.id) || seen.has(item.id)) {
         throw new Error('工程包含无效的图层编号');
       }
+      const blankType = /^(photo|text)-[a-f0-9-]+$/.exec(item.id)?.[1];
       const base = lookups.get(item.id)
         ?? (typeof item.copyOf === 'string' ? lookups.get(item.copyOf) : null)
         ?? (catalog.assets[item.assetId] && catalog.assets[item.assetId].type !== 'background'
-          ? materialLayer(item.assetId,template.width,template.height,item.id) : null);
+          ? materialLayer(item.assetId,template.width,template.height,item.id) : null)
+        ?? (blankType ? blankLayer(blankType,template.width,template.height,item.id) : null);
       if (!base || item.type !== base.type) throw new Error('工程包含无效的图层');
       seen.add(item.id);
       const layer = clone(base);
@@ -143,7 +154,7 @@ function createJournalModel(catalog) {
     return {...original,background,layers};
   }
 
-  return {templates,createPage,createPreview,instantiateLayer,materialLayer,backgroundFor,parseProject,numberIn};
+  return {templates,createPage,createPreview,instantiateLayer,materialLayer,blankLayer,backgroundFor,parseProject,numberIn};
 }
 
 if (typeof module !== 'undefined') module.exports = {createJournalModel};

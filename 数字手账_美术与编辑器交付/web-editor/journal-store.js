@@ -122,7 +122,7 @@
       (contentRequest ?? metadataRequest).onsuccess = () => {
         const stamp = new Date().toISOString();
         const metadata = metadataRequest.result ?? (id === legacyId ? legacyMetadata(0, stamp) : null);
-        if (!metadata) {
+        if (!metadata || metadata.shared) {
           result = null;
           return;
         }
@@ -156,5 +156,17 @@
     });
   }
 
-  window.JournalStore = Object.freeze({list, get, create, save, legacyId});
+  async function markShared(id) {
+    const database = await open();
+    return transact(database, 'readwrite', (notebooks, documents) => {
+      const request = notebooks.get(id);
+      request.onsuccess = () => {
+        if (!request.result) return;
+        notebooks.put({...request.result,shared:true,pendingLocation:false});
+        documents.delete(id);
+      };
+    });
+  }
+
+  window.JournalStore = Object.freeze({list, get, create, save, markShared, legacyId});
 })();

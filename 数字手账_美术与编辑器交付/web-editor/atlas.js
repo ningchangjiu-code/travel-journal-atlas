@@ -104,7 +104,8 @@
   }
 
   function journalUrl(id) {
-    return 'journal.html?journal=' + encodeURIComponent(id);
+    const book = state.journals.find(item => item.id === id);
+    return 'journal.html?journal=' + encodeURIComponent(id) + (book?.shared ? '&shared=1' : '');
   }
 
   function regionalAnchor(place) {
@@ -278,6 +279,7 @@
       coordinates: formatCoordinates(place),
       journals: books.map((journal, index) => ({
         id: journal.id, title: journal.title, href: journalUrl(journal.id),
+        collaboration: !$('journal-account').hidden ? journalUrl(journal.id) + '&invite=1' : undefined,
         date: [journal.date, books.some((other, i) => i !== index && other.date === journal.date && other.title === journal.title)
           ? '第 ' + (books.length - index) + ' 篇' : ''].filter(Boolean).join(' · ')
       })),
@@ -418,10 +420,18 @@
       const place = findPlace(book.placeId);
       copy.append(
         element('h2', '', book.title),
-        element('p', '', [place?.name || book.placeName, book.pageCount + ' 页'].filter(Boolean).join(' · '))
+        element('p', '', [place?.name || book.placeName, book.pageCount + ' 页', book.shared ? '共同手账' : ''].filter(Boolean).join(' · '))
       );
       tile.append(icon('book'), copy);
-      grid.append(tile);
+      const wrap = element('div','coauthor-tile');
+      wrap.append(tile);
+      if (!$('journal-account').hidden && book.id !== journalStore.legacyId) {
+        const action = element('a','coauthor-button','一起写');
+        action.href = journalUrl(book.id) + '&invite=1';
+        action.setAttribute('aria-label','一起写' + book.title);
+        wrap.append(action);
+      }
+      grid.append(wrap);
     }
   }
 
@@ -713,7 +723,22 @@
   }
 
   async function refreshJournals() {
-    state.journals = await journalStore.list();
+    const local = await journalStore.list();
+    const service = window.JournalCollab;
+    const accountButton = $('journal-account');
+    let account;
+    let shared = [];
+    if (service?.configured) {
+      try {
+        account = await service.user();
+        if (account) shared = await service.request('books', {signal:AbortSignal.timeout(5000)});
+      } catch { announce('暂时无法读取共创手账。'); }
+      accountButton.hidden = !(account || await service.available());
+      accountButton.textContent = account ? account.name + ' · 共创' : '共创账户';
+    }
+    const ids = new Set(shared.map(book => book.id));
+    state.journals = [...shared,...local.filter(book => !book.shared && !ids.has(book.id))]
+      .sort((a,b) => (b.updatedAt ?? '').localeCompare(a.updatedAt ?? ''));
     reconcilePlaces();
     const selected = findPlace(state.selected);
     if (selected) renderDetail(selected, false);
@@ -940,6 +965,12 @@
 
   async function start() {
     bindEvents();
+    $('journal-account').addEventListener('click', () => {
+      void window.JournalCollabUI.showAccount().catch(error => announce(error.message));
+    });
+    window.addEventListener('journal-account', () => {
+      void refreshJournals().catch(() => announce('暂时无法读取手账。'));
+    });
     renderTripColors();
     try {
       await refreshAtlas();

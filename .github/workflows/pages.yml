@@ -26,6 +26,7 @@ jobs:
       - name: Prepare static site
         env:
           ATLAS_AMAP_SERVICE_ORIGIN: ${{ vars.ATLAS_AMAP_SERVICE_ORIGIN }}
+          ATLAS_COLLAB_SERVICE_ORIGIN: ${{ vars.ATLAS_COLLAB_SERVICE_ORIGIN }}
         run: node tools/prepare-pages.cjs _site
       - uses: actions/upload-pages-artifact@v3
         with:
