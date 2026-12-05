@@ -23,6 +23,7 @@
   };
   let statusTimer;
   let searchTimer;
+  let searchRequest;
   let searchRevision = 0;
   let pickRevision = 0;
 
@@ -282,7 +283,7 @@
       })),
       close: () => closeDetail(),
       createJournal: () => createLocationJournal(place),
-      showStreets: preview && place.cityTarget && (map.streetTiles || window.loadTravelAMap)
+      showStreets: preview && (place.cityTarget || map.onChinaLand(place, true)) && (map.streetTiles || window.loadTravelAMap)
         ? () => exploreLocation(place, { isCurrent: () => state.preview === place }) : undefined,
       edit: state.legacyPlaces.some(old => old.id === place.id) ? () => openPlaceDialog(place) : undefined
     });
@@ -354,7 +355,8 @@
     renderMap();
     const preview = state.preview;
     await exploreLocation(preview, {
-      panorama: Boolean(preview.cityTarget), allowFallback: true, isCurrent: () => state.preview === preview
+      panorama: Boolean(preview.cityTarget), immediate: Boolean(preview.openPlace),
+      allowFallback: true, isCurrent: () => state.preview === preview
     });
   }
 
@@ -382,7 +384,7 @@
     renderMap();
     renderDetail(place, focusDetail, true);
     if (explore && map.onChinaLand(place, true)) {
-      void exploreLocation(place, { isCurrent: () => state.selected === id });
+      void exploreLocation(place, { immediate: Boolean(place.openPlace), isCurrent: () => state.selected === id });
     } else if (map.scope === 'world') {
       requestAnimationFrame(() => { if (state.selected === id) focusMap(id); });
     }
@@ -425,6 +427,7 @@
 
   function renderSearch() {
     clearTimeout(searchTimer);
+    searchRequest?.abort();
     const revision = ++searchRevision;
     if ($('place-search').hidden) return;
     const choices = $('search-results');
@@ -451,38 +454,68 @@
       item.append(element('small', '', '城市 · 在地图查看'));
       choices.append(item);
     }
-    const status = element('p', '', '正在搜索高德地点…');
+    const resultsList = element('div');
+    const status = element('p', '', '正在查找地点…');
     status.setAttribute('role', 'status');
-    choices.append(status);
-    searchTimer = setTimeout(async () => {
-      let results;
-      try { results = await window.TravelAMapPlaces.search(query); }
-      catch { results = null; }
+    choices.append(resultsList, status, action('在地图上手动选点', 'search-manual', 'pin', () => startPicking()));
+    const service = window.TravelAtlasPlaceSearch;
+    const useAMap = Boolean(window.TravelAMapPlaces) && location.protocol !== 'file:'
+      && document.querySelector('meta[name="atlas-amap-service"]')?.content !== 'off';
+    const request = new AbortController();
+    searchRequest = request;
+    const paint = (results, pending) => {
       if (revision !== searchRevision) return;
-      if (!results?.length) {
-        if (cities.length) status.remove();
-        else status.textContent = results ? '高德没有匹配结果，可以在地图上手动选点。' : '高德搜索暂时不可用，可以在地图上手动选点。';
-      } else {
-        status.remove();
+      if (!resultsList.contains(document.activeElement)) {
+        resultsList.replaceChildren();
         for (const place of results) {
           const row = element('div', 'search-result-row');
-          const choose = action(place.name, 'search-select', null, () => createLocationJournal(place));
+          const inspectPlace = () => previewLocation(place);
+          const choose = action(place.name, 'search-select', null, inspectPlace);
           choose.append(element('small', '', [place.region || place.address, place.category].filter(Boolean).join(' · ')));
-          const inspect = action('', 'search-locate', 'pin', () => previewLocation(place));
+          const inspect = action('', 'search-locate', 'pin', inspectPlace);
           inspect.setAttribute('aria-label', '在地图查看 ' + place.name);
           inspect.title = '在地图查看';
           row.append(choose, inspect);
-          choices.append(row);
+          resultsList.append(row);
         }
       }
-      choices.append(action('在地图上手动选点', 'search-manual', 'pin', () => startPicking()));
+      status.hidden = !pending && Boolean(hits.length || cities.length || results.length);
+      status.textContent = pending ? '正在查找更多地点…' : '暂无匹配地点，可补充省市或在地图上选点。';
       map.invalidate();
+    };
+    searchTimer = setTimeout(async () => {
+      if ([...query].length < 2) {
+        status.hidden = Boolean(hits.length || cities.length);
+        status.textContent = '请输入至少两个字符。';
+        return;
+      }
+      const amap = useAMap ? window.TravelAMapPlaces.search(query).catch(() => []) : Promise.resolve([]);
+      const local = await service.local(query);
+      if (revision !== searchRevision) return;
+      const indexed = service.rank(query, local);
+      const exactCity = cities.some(city => city.name === cityName);
+      const exactLocal = exactCity || service.exact(query, indexed);
+      paint(indexed, useAMap || !exactLocal);
+      const open = !exactLocal ? service.open(query, request.signal).catch(() => []) : null;
+      let awaitingAMap = useAMap;
+      if (open) open.then(additions => {
+        if (awaitingAMap && additions.length) paint(service.rank(query, [...local, ...additions]), true);
+      });
+      const provider = await amap;
+      if (revision !== searchRevision) return;
+      awaitingAMap = false;
+      let openPlaces = [];
+      if (service.exact(query, provider)) request.abort();
+      else if (open) openPlaces = await open;
+      paint(service.rank(query, [...local, ...provider, ...openPlaces]), false);
     }, 280);
+    map.invalidate();
   }
 
   function closeSearch() {
     if ($('place-search').hidden) return;
     clearTimeout(searchTimer);
+    searchRequest?.abort();
     searchRevision++;
     $('place-search').hidden = true;
     $('search-open').setAttribute('aria-expanded', 'false');
@@ -626,6 +659,7 @@
     const known = matchingPlace(place);
     const location = { name: known?.name || place.name, originalName: known?.originalName || place.originalName || place.name,
       lat: place.lat, lng: place.lng };
+    if (place.openPlace || known?.openPlace) location.openPlace = true;
     for (const field of ['country', 'province', 'city', 'district', 'region', 'adcode', 'address', 'category', 'providerId']) {
       location[field] = place[field] || known?.[field] || '';
     }
