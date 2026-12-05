@@ -130,10 +130,12 @@
       const resized = !previous || previous.width !== view.width || previous.height !== view.height;
       if (!changed && !resized) return;
       this.view = view;
+      this.failed = false;
       if (this.map) {
         this.ready = false;
         if (resized) this.map.resize();
         if (changed) this.map.jumpTo(this.options(view));
+        if (!this.map.getStyle()?.layers?.length && !this.styleLoading) this.loadStyle();
       } else if (!this.connecting) {
         this.connecting = loadMapLibre().then(api => {
           this.map = new api.Map({
@@ -142,23 +144,27 @@
             localIdeographFontFamily: 'Microsoft YaHei, PingFang SC, Noto Sans CJK SC, sans-serif',
           });
           this.map.on('idle', () => {
+            if (this.ready) return;
             const source = this.map.getSource('openmaptiles');
             if (!source || !this.map.isSourceLoaded('openmaptiles') || !this.map.areTilesLoaded()) return;
+            const layers = ['transportation', 'place', 'water', 'landcover'];
+            if (!layers.some(sourceLayer => this.map.querySourceFeatures('openmaptiles', { sourceLayer }).length)) return;
             this.ready = true;
             this.failed = false;
             clearTimeout(this.timer);
             this.timer = null;
             this.onChange();
           });
-          this.map.on('error', event => {
-            if (this.ready || !this.map.getStyle()?.layers?.length || event.sourceId === 'openmaptiles') {
-              if (!this.ready) this.reportFailure();
-            }
-          });
-          this.map.setStyle(style, { transformStyle: styleStreets });
+          this.loadStyle();
         }).catch(() => this.reportFailure()).finally(() => { this.connecting = null; });
       }
-      if (!this.timer && !this.ready) this.timer = setTimeout(() => this.reportFailure(), 8500);
+      if (!this.timer && !this.ready) this.timer = setTimeout(() => this.reportFailure(), 12500);
+    }
+
+    loadStyle() {
+      this.styleLoading = true;
+      this.map.once('style.load', () => { this.styleLoading = false; });
+      this.map.setStyle(style, { transformStyle: styleStreets });
     }
 
     options({ x, y, ratio }) {
@@ -168,6 +174,7 @@
     reportFailure() {
       clearTimeout(this.timer);
       this.timer = null;
+      this.styleLoading = false;
       if (this.failed) return;
       this.failed = true;
       this.onChange();
