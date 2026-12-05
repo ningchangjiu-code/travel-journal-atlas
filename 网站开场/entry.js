@@ -33,6 +33,17 @@
     document.querySelector('#opening-start').href = atlas;
     const account = document.querySelector('#opening-account');
     const status = document.querySelector('#opening-status');
+    const codeForm = document.querySelector('#opening-code-form');
+    const codeInput = document.querySelector('#opening-code');
+    codeInput.addEventListener('input', () => { codeInput.value = codeInput.value.toUpperCase(); });
+    codeForm.addEventListener('submit', event => {
+      event.preventDefault();
+      if (!codeForm.reportValidity()) return;
+      const code = new FormData(codeForm).get('code').trim().toUpperCase();
+      const invitation = new URL('journal.html', location.href);
+      invitation.hash = 'invite=' + code;
+      location.assign(invitation);
+    });
     const service = window.JournalCollab;
     const accountUI = window.JournalCollabUI;
     if (!service || !accountUI || !await service.available()) return;

@@ -97,3 +97,30 @@ noscript .opening-controls { pointer-events: auto; }
 .opening-actions [hidden], .opening-status:empty { display: none; }
 .opening-actions :focus-visible { outline: 2px solid #853b32; outline-offset: 4px; }
 .opening-status { margin: 10px 0 0; color: #754139; font-size: 14px; }
+
+.opening-code-entry {
+  width: min(320px, 100%);
+  margin-top: 13px;
+  color: #65483e;
+  font-size: 13px;
+  text-align: center;
+  pointer-events: auto;
+}
+
+.opening-code-entry summary { display: inline-block; cursor: pointer; }
+.opening-code-entry form { margin-top: 10px; text-align: start; }
+.opening-code-entry form label, .opening-code-controls { display: block; }
+.opening-code-controls { display: flex; gap: 6px; margin-top: 5px; }
+.opening-code-controls input {
+  flex: 1;
+  min-width: 0;
+  padding: 8px 10px;
+  border: 1px solid #ad8e80;
+  border-radius: 5px;
+  background: #fffdf7;
+  color: #493832;
+  text-transform: uppercase;
+}
+.opening-code-controls button { min-height: 40px; padding: 8px 12px; }
+.coauthor-helper { color: #6f715e; font-size: 13px; line-height: 1.6; }
+.coauthor-share-label { margin-top: 10px; font-size: 13px; }

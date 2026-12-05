@@ -157,28 +157,53 @@
           dialog.close();
         }));
       } else {
-        let recipient;
         const form = make('form');
-        const label = make('label', '', '对方的账户名');
+        const label = make('label', '', '对方登录时使用的账户名');
         const login = make('input');
-        Object.assign(login, {type:'text', required:true, maxLength:80, autocomplete:'off', autocapitalize:'none', spellcheck:false});
+        login.id = 'coauthor-invite-login';
+        label.htmlFor = login.id;
+        Object.assign(login, {
+          type:'text',
+          required:true,
+          maxLength:80,
+          autocomplete:'off',
+          autocapitalize:'none',
+          spellcheck:false,
+          placeholder:'注册时填写的账户名或邮箱'
+        });
         label.append(login);
-        const selected = make('p');
-        selected.setAttribute('role', 'status');
+        const helper = make('p', 'coauthor-helper', '点击后会核对账户并生成专属链接和邀请码。对方登录后即可确认加入。');
         const revoke = task('收回邀请', async () => {
           await service.request(bookPath + 'revoke', {body:{}});
           result.replaceChildren(make('p', '', '邀请已收回。'));
         });
         revoke.hidden = !isShared;
-        const generate = task('生成邀请链接与二维码', async () => {
-          if (!recipient) return;
-          const target = recipient;
+        const generate = make('button', 'coauthor-button coauthor-primary', '核对账户并生成邀请');
+        generate.type = 'submit';
+        form.addEventListener('submit', async event => {
+          event.preventDefault();
+          const requested = login.value;
+          generate.disabled = true;
+          error.textContent = '';
           if (!isShared) {
-            await share(account);
-            isShared = true;
+            try {
+              await share(account);
+              isShared = true;
+            } catch (failure) {
+              error.textContent = failure.message;
+              generate.disabled = false;
+              return;
+            }
           }
           revoke.hidden = false;
-          const invitation = await service.request(bookPath + 'invite', {body:{recipient:target.id}});
+          let invitation;
+          try { invitation = await service.request(bookPath + 'invite', {body:{login:requested}}); }
+          catch (failure) {
+            error.textContent = failure.message;
+            generate.disabled = false;
+            return;
+          }
+          const target = invitation.recipient;
           const url = new URL('journal.html', location.href);
           url.hash = 'invite=' + invitation.token;
           const input = make('input');
@@ -186,6 +211,11 @@
           input.value = url.href;
           input.setAttribute('aria-label', '邀请链接');
           input.addEventListener('focus', () => input.select());
+          const code = make('input');
+          code.readOnly = true;
+          code.value = invitation.token;
+          code.setAttribute('aria-label', '邀请码');
+          code.addEventListener('focus', () => code.select());
           const qr = qrcode(0, 'M');
           qr.addData(url.href);
           qr.make();
@@ -202,41 +232,19 @@
             for (let col = 0; col < size; col++) if (qr.isDark(row,col)) ctx.fillRect((col+4)*4, (row+4)*4, 4, 4);
           }
           result.replaceChildren(make('p', '', '已为 ' + target.name + ' 生成邀请，有效至 ' + new Date(invitation.expires).toLocaleString() + '。'),
-            canvas, input, task('复制邀请链接', async () => {
+            make('label', 'coauthor-share-label', '邀请链接'), canvas, input,
+            task('复制邀请链接', async () => {
               await navigator.clipboard.writeText(input.value);
               error.textContent = '邀请链接已复制。';
+            }), make('label', 'coauthor-share-label', '邀请码（16 位）'), code,
+            task('复制邀请码', async () => {
+              await navigator.clipboard.writeText(code.value);
+              error.textContent = '邀请码已复制。';
             }));
-        }, true);
-        generate.hidden = true;
-        const verify = make('button', 'coauthor-button', '核对账户');
-        verify.type = 'submit';
-        const resetRecipient = () => {
-          recipient = null;
-          selected.textContent = '';
-          selected.hidden = generate.hidden = true;
-          error.textContent = '';
-        };
-        resetRecipient();
-        login.addEventListener('input', resetRecipient);
-        form.addEventListener('submit', async event => {
-          event.preventDefault();
-          resetRecipient();
-          verify.disabled = true;
-          const requested = login.value;
-          try {
-            const verified = await service.request('invite-recipient', {body:{login:requested}});
-            if (requested !== login.value) return;
-            recipient = verified;
-            selected.textContent = '邀请 ' + verified.name + '（' + requested.trim() + '）';
-            selected.hidden = generate.hidden = false;
-          } catch (failure) {
-            if (requested === login.value) error.textContent = failure.message;
-          } finally {
-            verify.disabled = false;
-          }
+          generate.disabled = false;
         });
-        form.append(label, verify, selected);
-        content.append(form, generate, revoke);
+        form.append(label, login, helper, generate);
+        content.append(form, revoke);
       }
     } else {
       content.append(task('退出共同创作', async () => {
@@ -246,12 +254,6 @@
         leave();
       }));
     }
-    const editorLink = document.getElementById('atlas-return');
-    if (editorLink) content.append(task('切换账户', async () => {
-      await service.account('logout');
-      dialog.close();
-      location.reload();
-    }));
     content.append(result, error);
   }
 

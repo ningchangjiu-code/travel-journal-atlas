@@ -4,7 +4,7 @@ const fs = require('node:fs/promises');
 const path = require('node:path');
 const {backup, DatabaseSync} = require('node:sqlite');
 
-const retention = 14 * 24 * 60 * 60 * 1000;
+const retention = 2 * 24 * 60 * 60 * 1000;
 const snapshotName = /^journals-\d{4}-\d{2}-\d{2}T\d{2}-\d{2}-\d{2}-\d{3}Z\.sqlite$/;
 
 async function takeSnapshot(source, directory) {
