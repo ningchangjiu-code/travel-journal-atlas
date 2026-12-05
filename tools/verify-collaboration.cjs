@@ -107,6 +107,8 @@ async function run(browserA, browserB, restart) {
     await register(b,'B');
     await b.locator('#journal-account').filter({hasText:'小B'}).click();
     await b.getByRole('button',{name:'退出登录',exact:true}).click();
+    await b.waitForFunction(() => !localStorage.getItem('journal-collab-account'));
+    assert.equal(await b.evaluate(async () => Boolean(await window.JournalCollab.user())),false);
     await b.goto(origin + '/');
     await b.locator('summary', {hasText:'朋友发来邀请码？'}).click();
     assert.equal(await b.getByLabel('输入邀请码').isVisible(),true);
@@ -157,7 +159,10 @@ async function run(browserA, browserB, restart) {
     assert.equal(await b.getByLabel('输入邀请码').inputValue(),code);
     await b.getByRole('button',{name:'打开邀请'}).click();
     await b.waitForURL('**/journal.html#invite=*');
-    await signIn(b,'B');
+    await b.waitForFunction(() => document.querySelector('#coauthor-login')
+      || document.querySelector('dialog[aria-label="受邀一起写手账"]'),null,{timeout:12000});
+    if (await b.locator('#coauthor-login').count()) await signIn(b,'B');
+    else assert.equal(await b.evaluate(async () => (await window.JournalCollab.user())?.name),'小B');
     await b.getByRole('heading',{name:title,exact:true}).waitFor();
     await b.getByRole('button',{name:'确认加入共同创作'}).click();
     await b.waitForURL('**/journal.html?journal=*&shared=1');

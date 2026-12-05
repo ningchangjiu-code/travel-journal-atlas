@@ -38,6 +38,7 @@
 
   function setIdentity(next) {
     identity = next;
+    checking = null;
     try {
       if (next) localStorage.setItem(storageKey, JSON.stringify(next));
       else localStorage.removeItem(storageKey);
@@ -53,14 +54,22 @@
   }
 
   async function user() {
-    if (!identity?.session) return null;
-    checking ??= request('me', {signal: AbortSignal.timeout(5000)}).then(account => account, error => {
-      if (error.status === 401) {
-        setIdentity(null);
-        return null;
-      }
-      throw error;
-    }).finally(() => { checking = null; });
+    const session = identity?.session;
+    if (!session) return null;
+    if (!checking) {
+      const pending = request('me', {signal: AbortSignal.timeout(5000)}).then(account => {
+        return identity?.session === session ? account : null;
+      }, error => {
+        if (error.status === 401) {
+          if (identity?.session === session) setIdentity(null);
+          return null;
+        }
+        throw error;
+      }).finally(() => {
+        if (checking === pending) checking = null;
+      });
+      checking = pending;
+    }
     return checking;
   }
 
