@@ -10,6 +10,8 @@ const hashPassword = promisify(scrypt);
 const token = () => randomBytes(32).toString('hex');
 const digest = value => createHash('sha256').update(value).digest('hex');
 const clean = (value, length) => typeof value === 'string' ? value.trim().slice(0, length) : '';
+const loginName = value => clean(value, 254).toLowerCase();
+const validLogin = /^[a-z0-9][a-z0-9._@+-]{2,79}$/;
 const day = 86_400_000;
 const leaseTime = 18_000;
 const sessionTime = 14 * day;
@@ -55,7 +57,14 @@ function createCollaboration({ directory, editor, siteOrigin, trustLocalProxy })
       id TEXT PRIMARY KEY, owner TEXT NOT NULL REFERENCES accounts, guest TEXT REFERENCES accounts,
       metadata TEXT NOT NULL, snapshot TEXT NOT NULL, versions TEXT NOT NULL DEFAULT '{}', rev INTEGER NOT NULL DEFAULT 0
     );
-    CREATE TABLE IF NOT EXISTS invites (hash TEXT PRIMARY KEY, book TEXT NOT NULL UNIQUE REFERENCES books, expires INTEGER NOT NULL);
+    BEGIN IMMEDIATE;
+    CREATE TABLE IF NOT EXISTS account_invites (
+      hash TEXT PRIMARY KEY, book TEXT NOT NULL UNIQUE REFERENCES books,
+      recipient TEXT NOT NULL REFERENCES accounts, expires INTEGER NOT NULL
+    );
+    -- Previously issued links have no recipient to verify.
+    DROP TABLE IF EXISTS invites;
+    COMMIT;
     CREATE TABLE IF NOT EXISTS changes (
       book TEXT NOT NULL REFERENCES books, account TEXT NOT NULL REFERENCES accounts, id TEXT NOT NULL, rev INTEGER NOT NULL,
       PRIMARY KEY (book, account, id)
@@ -153,11 +162,21 @@ function createCollaboration({ directory, editor, siteOrigin, trustLocalProxy })
     return account;
   }
 
+  function limitAttempts(key, maximum) {
+    const now = Date.now();
+    let attempt = attempts.get(key);
+    if (!attempt || attempt.until <= now) {
+      attempt = {count: 0, until: now + 60_000};
+      attempts.set(key, attempt);
+    }
+    if (++attempt.count > maximum) reject(429, '尝试次数较多，请稍后再试');
+  }
+
   async function signIn(mode, request, body) {
-    const login = clean(body.login, 254).toLowerCase();
+    const login = loginName(body.login);
     const name = clean(body.name, 24);
     const password = body.password;
-    if (!/^[a-z0-9][a-z0-9._@+-]{2,79}$/.test(login) || typeof password !== 'string'
+    if (!validLogin.test(login) || typeof password !== 'string'
       || password.length < 8 || password.length > 128 || (mode === 'register' && !name)) {
       reject(400, '请填写有效的账户名、至少 8 位密码和注册昵称');
     }
@@ -165,9 +184,7 @@ function createCollaboration({ directory, editor, siteOrigin, trustLocalProxy })
     const proxied = request.headers['x-real-ip'];
     const key = trustLocalProxy && ['127.0.0.1','::1','::ffff:127.0.0.1'].includes(address)
       && typeof proxied === 'string' && isIP(proxied) ? proxied : address;
-    const attempt = attempts.get(key) ?? {count: 0, until: Date.now() + 60_000};
-    attempts.set(key, attempt);
-    if (++attempt.count > 20) reject(429, '尝试次数较多，请稍后再试');
+    limitAttempts('sign-in:' + key, 20);
     let account = sql('SELECT * FROM accounts WHERE login = ?').get(login);
     if (mode === 'register') {
       if (account) reject(409, '此账户名已注册');
@@ -210,9 +227,10 @@ function createCollaboration({ directory, editor, siteOrigin, trustLocalProxy })
     catch (error) { return reject(422, error.message); }
   }
 
-  function invite(raw) {
-    const row = /^[a-f0-9]{64}$/.test(raw || '') && sql('SELECT * FROM invites WHERE hash = ?').get(digest(raw));
-    if (!row || row.expires <= Date.now()) reject(410, '邀请已过期或已收回');
+  function invite(hash, account) {
+    const row = sql('SELECT * FROM account_invites WHERE hash = ?').get(hash);
+    if (!row || row.expires <= Date.now()) reject(410, '邀请已过期或已收回，请联系对方重新发送');
+    if (row.recipient !== account.id) reject(403, '这份邀请仅向指定账户开放，请切换到受邀账户', 'wrong_recipient');
     return row;
   }
 
@@ -311,6 +329,15 @@ function createCollaboration({ directory, editor, siteOrigin, trustLocalProxy })
     if (suffix === 'books' && method === 'GET') {
       return sql('SELECT id, owner, guest, metadata FROM books WHERE owner = ? OR guest = ?').all(account.id, account.id).map(meta);
     }
+    if (suffix === 'invite-recipient' && method === 'POST') {
+      limitAttempts('invite-recipient:' + account.id, 12);
+      const login = loginName(body.login);
+      if (!validLogin.test(login)) reject(400, '请填写对方登录时使用的账户名');
+      const recipient = sql('SELECT id, name FROM accounts WHERE login = ?').get(login);
+      if (!recipient) reject(404, '找不到这个账户，请核对后再试');
+      if (recipient.id === account.id) reject(409, '请选择另一位创作者的账户');
+      return publicUser(recipient);
+    }
     if (suffix === 'share' && method === 'POST') {
       const id = body.metadata?.id;
       if (!operations.validId(id) || id === 'draft') reject(400, '请从手账架打开一篇手账');
@@ -327,19 +354,23 @@ function createCollaboration({ directory, editor, siteOrigin, trustLocalProxy })
     }
     const inviteMatch = /^invitations\/([a-f0-9]{64})$/.exec(suffix);
     if (inviteMatch && (method === 'GET' || method === 'POST')) {
-      const raw = inviteMatch[1];
-      const invitation = invite(raw);
-      const book = bookRow(invitation.book);
-      if (method === 'GET') return {title: meta(book).title, owner: sql('SELECT name FROM accounts WHERE id = ?').get(book.owner).name,
-        expires: invitation.expires};
-      transaction(() => {
-        if (book.owner === account.id) reject(409, '请用另一位创作者的账户加入');
+      const hash = digest(inviteMatch[1]);
+      if (method === 'GET') {
+        const invitation = invite(hash, account);
+        const book = bookRow(invitation.book);
+        return {title: meta(book).title, owner: sql('SELECT name FROM accounts WHERE id = ?').get(book.owner).name,
+          expires: invitation.expires};
+      }
+      const id = transaction(() => {
+        const invitation = invite(hash, account);
+        const book = bookRow(invitation.book);
         if (book.guest) reject(409, '这篇手账已有两位创作者');
         sql('UPDATE books SET guest = ? WHERE id = ?').run(account.id, book.id);
-        sql('DELETE FROM invites WHERE hash = ?').run(digest(raw));
+        sql('DELETE FROM account_invites WHERE hash = ?').run(hash);
+        return book.id;
       });
-      membership(bookRow(book.id));
-      return {id: book.id};
+      membership(bookRow(id));
+      return {id};
     }
 
     const bookMatch = /^books\/([a-z0-9-]{1,96})(?:\/([a-z-]+))?$/i.exec(suffix);
@@ -357,12 +388,16 @@ function createCollaboration({ directory, editor, siteOrigin, trustLocalProxy })
       } else if (book.owner !== account.id) reject(403, '只有创建者可以管理邀请');
       if (action === 'invite') {
         if (book.guest) reject(409, '这篇手账已有两位创作者');
+        const recipient = typeof body.recipient === 'string' && /^[a-f0-9]{32}$/.test(body.recipient)
+          && sql('SELECT id FROM accounts WHERE id = ?').get(body.recipient);
+        if (!recipient || recipient.id === account.id) reject(400, '请先核对受邀账户');
         const raw = token();
         const expires = Date.now() + day;
-        sql('INSERT OR REPLACE INTO invites VALUES (?, ?, ?)').run(digest(raw), id, expires);
+        sql('INSERT OR REPLACE INTO account_invites (hash, book, recipient, expires) VALUES (?, ?, ?, ?)')
+          .run(digest(raw), id, recipient.id, expires);
         return {token: raw, expires};
       }
-      sql('DELETE FROM invites WHERE book = ?').run(id);
+      sql('DELETE FROM account_invites WHERE book = ?').run(id);
       if (action !== 'revoke' && book.guest) {
         sql('UPDATE books SET guest = NULL WHERE id = ?').run(id);
         evict(room, user => user.id === book.guest);

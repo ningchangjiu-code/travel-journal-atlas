@@ -1,0 +1,12 @@
+[Unit]
+Description=Create a verified backup of the travel journal database
+
+[Service]
+Type=oneshot
+ExecStart=/opt/travel-journal-atlas/runtime/bin/node /opt/travel-journal-atlas/current/deploy/travel-journal-backup.cjs /var/lib/travel-journal-atlas/journals.sqlite /var/backups/travel-journal-atlas
+UMask=0077
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectSystem=strict
+ProtectHome=yes
+ReadWritePaths=/var/backups/travel-journal-atlas

@@ -10,13 +10,15 @@ GitHub Actions 会将 `main` 分支的静态站点发布到 GitHub Pages。点�
 
 ## 部署双人共创
 
-本地运行 Node.js 24 或更新版本的 `node serve.cjs` 即可使用共创。网站开场提供「开始」和「登录 / 注册」。「开始」可以直接进入山河长卷，单人手账保存在当前浏览器。登录后，从手账卡片、地点回忆或创作台选择「一起写」。生成链接和二维码后，请另一位创作者登录并确认加入。每次生成邀请都会替换上一条邀请，链接在 24 小时后过期或在加入后失效。
+本地运行 Node.js 24 或更新版本的 `node serve.cjs` 即可使用共创。网站开场提供「开始」和「登录 / 注册」。「开始」可以直接进入山河长卷，单人手账保存在当前浏览器。两人先注册或登录。创建者从手账卡片、地点回忆或创作台选择「一起写」，填写对方登录所用的账户名，核对昵称后生成邀请链接和二维码。只有指定账户可以登录并确认加入。每次生成邀请都会替换上一条邀请，链接在 24 小时后过期或在加入后失效。升级前发出的邀请需要重新生成。
 
 公开站点需要为同一个 `serve.cjs` 配置 HTTPS 服务。在服务端将 `ATLAS_SITE_ORIGIN` 设为 GitHub Pages 的源地址，例如 `https://ningchangjiu-code.github.io`，并将 `ATLAS_DATA_DIR` 指向持久化磁盘目录。反向代理需要直通 `/api/collab/` 下的事件流，关闭响应缓冲并保留主机名。共创服务使用单个 Node 进程管理在线状态和租约，SQLite 保存账户和手账。请备份其数据库目录，服务重启后浏览器会重新连接。
 
 在 GitHub 仓库变量中将 `ATLAS_COLLAB_SERVICE_ORIGIN` 设为服务的 HTTPS 源地址，再运行 Pages 发布流程。这个变量只包含公开服务地址。服务和静态站点使用同一版本的代码和素材目录。未配置时静态站点保留本地创作模式。
 
 当前生产共创 API 由 systemd 管理，经 Nginx 转发至本机 Node 服务。配置见 [systemd 服务](deploy/travel-journal-atlas.service)和 [Nginx 路由](deploy/travel-journal-collab.nginx.conf)。SQLite 数据目录为 `/var/lib/travel-journal-atlas`，发布代码在 `/opt/travel-journal-atlas` 下按版本保留。 [共创 API 状态](https://www.qiuzheng.xyz/api/collab/config)
+
+生产备份通过 [systemd 定时器](deploy/travel-journal-backup.timer)和[备份服务](deploy/travel-journal-backup.service)每天创建一次。使用 SQLite 在线备份接口，将通过完整性检查的独立数据库保存在本机 `/var/backups/travel-journal-atlas`，保留 14 天。可运行 `sudo systemctl start travel-journal-backup.service` 立即备份。恢复演练应先将备份复制到隔离目录，用 `ATLAS_DATA_DIR` 指向该目录并以独立端口启动服务。备份与服务位于同一台主机。
 
 可以运行 `node tools/verify-collaboration.cjs` 复测。测试需要可载入的 Playwright 和本机安装的 Chrome、Edge。也可以用 `ATLAS_PLAYWRIGHT_MODULE` 指定 Playwright 的安装路径。默认使用临时服务和独立数据库，覆盖从邀请到断线重连、冲突恢复和服务重启的流程。设置 `ATLAS_TEST_URL` 后，脚本会在指定站点创建测试账户和手账并验证公开站点的协作流程。
 

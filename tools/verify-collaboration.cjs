@@ -12,12 +12,26 @@ const photo = {name:'travel.png',mimeType:'image/png',buffer:Buffer.from('iVBORw
 const suffix = Date.now().toString(36);
 const credentials = randomBytes(24).toString('hex');
 const title = '桂林双人手账 ' + suffix;
+const loginName = label => 'atlas-e2e-' + label.toLowerCase() + '-' + suffix;
 const register = async (page, label) => {
   await page.getByRole('button',{name:'创建账户',exact:true}).click();
-  await page.locator('#coauthor-login').fill('atlas-e2e-' + label.toLowerCase() + '-' + suffix);
+  await page.locator('#coauthor-login').fill(loginName(label));
   await page.locator('#coauthor-name').fill('小' + label);
   await page.locator('#coauthor-password').fill(credentials);
   await page.getByRole('button',{name:'注册并登录'}).click();
+};
+const signIn = async (page, label) => {
+  await page.locator('#coauthor-login').fill(loginName(label));
+  await page.locator('#coauthor-password').fill(credentials);
+  await page.getByRole('button',{name:'登录',exact:true}).click();
+};
+const inviteGuest = async (page, label) => {
+  await page.getByLabel('对方的账户名').fill(loginName(label));
+  await page.getByRole('button',{name:'核对账户',exact:true}).click();
+  await page.getByText('邀请 小' + label + '（' + loginName(label) + '）',{exact:true}).waitFor();
+  await page.getByRole('button',{name:'生成邀请链接与二维码'}).click();
+  await page.getByRole('img',{name:'共同创作邀请二维码'}).waitFor();
+  return page.getByRole('textbox',{name:'邀请链接'}).inputValue();
 };
 const status = p => p.locator('#status').textContent();
 const saved = p => until(p,()=>document.querySelector('#coauthor-save').textContent.includes('已保存'));
@@ -77,9 +91,7 @@ async function run(browserA, browserB, restart) {
     await a.getByRole('button',{name:'小A · 已登录',exact:true}).click();
     await a.getByRole('button',{name:'退出登录',exact:true}).click();
     await a.getByRole('button',{name:'登录 / 注册',exact:true}).click();
-    await a.locator('#coauthor-login').fill('atlas-e2e-a-' + suffix);
-    await a.locator('#coauthor-password').fill(credentials);
-    await a.getByRole('button',{name:'登录',exact:true}).click();
+    await signIn(a,'A');
     await a.getByRole('button',{name:'小A · 已登录',exact:true}).waitFor();
     await a.getByRole('link',{name:'开始',exact:true}).click();
     await a.waitForURL('**/atlas.html');
@@ -89,6 +101,11 @@ async function run(browserA, browserB, restart) {
     await b.getByRole('link',{name:'开始',exact:true}).click();
     await b.waitForURL('**/atlas.html');
     await b.getByRole('navigation',{name:'主导航'}).waitFor();
+    await b.locator('#nav-journals').click();
+    await b.locator('#journal-account').click();
+    await register(b,'B');
+    await b.locator('#journal-account').filter({hasText:'小B'}).click();
+    await b.getByRole('button',{name:'退出登录',exact:true}).click();
     console.log('PASS opening controls wait for the animation, registration, login, retained session and guest access');
 
     phase='create and invite';
@@ -107,13 +124,29 @@ async function run(browserA, browserB, restart) {
     await a.locator('#save-journal').click();
     await a.waitForURL('**/journal.html?journal=*');
     await a.locator('#coauthor-open').click();
-    await a.getByRole('button',{name:'生成邀请链接与二维码'}).click();
-    await a.getByRole('img',{name:'共同创作邀请二维码'}).waitFor();
-    const url = await a.getByRole('textbox',{name:'邀请链接'}).inputValue();
+    const url = await inviteGuest(a,'B');
     await a.getByRole('button',{name:'关闭',exact:true}).last().click();
+    phase='forwarded invitation refused';
+    const another = await browserA.newContext();
+    try {
+      const c = await another.newPage();
+      await c.goto(url);
+      await register(c,'C');
+      await c.getByText('这份邀请仅向指定账户开放',{exact:false}).waitFor();
+      assert.equal(await c.getByRole('heading',{name:title,exact:true}).count(),0);
+      const error = await c.evaluate(async () => {
+        const token = new URLSearchParams(location.hash.slice(1)).get('invite');
+        try { await window.JournalCollab.request('invitations/' + token, {body:{}}); }
+        catch (failure) { return [failure.status, failure.code]; }
+      });
+      assert.deepEqual(error,[403,'wrong_recipient']);
+      await c.getByRole('button',{name:'切换账户',exact:true}).click();
+      await c.getByRole('dialog',{name:'枝间共创账户'}).waitFor();
+    } finally { await another.close(); }
+
     phase='real second account joins';
     await b.goto(url);
-    await register(b,'B');
+    await signIn(b,'B');
     await b.getByRole('heading',{name:title,exact:true}).waitFor();
     await b.getByRole('button',{name:'确认加入共同创作'}).click();
     await b.waitForURL('**/journal.html?journal=*&shared=1');
@@ -122,7 +155,7 @@ async function run(browserA, browserB, restart) {
     await b.locator('[title="小A · 在线"]').waitFor();
     const id = new URL(a.url()).searchParams.get('journal');
     assert.equal(new URL(b.url()).searchParams.get('journal'),id);
-    console.log('PASS two isolated browsers, invite, confirmation, shared ID, presence, QR');
+    console.log('PASS designated account joins in another browser, forwarded link denied, shared ID, presence, QR');
 
     phase='photo and text';
     const chooser = a.waitForEvent('filechooser');
@@ -256,14 +289,12 @@ async function run(browserA, browserB, restart) {
     await until(b,title=>![...document.querySelectorAll('.journal-tile')].some(x=>x.textContent.includes(title)),title);
     await a.locator('#page [data-layer="'+textId+'"]').filter({hasText:'由另一位创作者保存的新正文'}).waitFor();
     await a.locator('#coauthor-open').click();
-    await a.getByRole('button',{name:'生成邀请链接与二维码'}).click();
-    const revoked = await a.getByRole('textbox',{name:'邀请链接'}).inputValue();
+    const revoked = await inviteGuest(a,'B');
     await a.getByRole('button',{name:'收回邀请',exact:true}).click();
     await a.getByText('邀请已收回。').waitFor();
     await b.goto(revoked);
     await b.getByText('邀请已过期或已收回').waitFor();
-    await a.getByRole('button',{name:'生成邀请链接与二维码'}).click();
-    const newInvite = await a.getByRole('textbox',{name:'邀请链接'}).inputValue();
+    const newInvite = await inviteGuest(a,'B');
     await b.goto(newInvite);
     if (!await b.getByRole('button',{name:'确认加入共同创作'}).isVisible()) await b.reload();
     await b.getByRole('button',{name:'确认加入共同创作'}).click();

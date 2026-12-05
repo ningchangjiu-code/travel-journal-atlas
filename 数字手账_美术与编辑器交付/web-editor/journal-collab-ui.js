@@ -92,7 +92,8 @@
     const account = await service.user() || await accountDialog();
     if (!account) return null;
     const {dialog, content} = panel('受邀一起写手账');
-    return new Promise(resolve => {
+    let switchingAccount = false;
+    const joined = await new Promise(resolve => {
       dialog.addEventListener('close', () => resolve(null), {once:true});
       const error = make('p', 'coauthor-error');
       error.setAttribute('role', 'status');
@@ -110,8 +111,25 @@
         }, true);
         content.append(make('h3', '', invite.title), make('p', '', invite.owner + ' 邀请你一起写这篇手账。'),
           make('p', '', '以 ' + account.name + ' 的身份加入。'), confirm, error);
-      }).catch(failure => { error.textContent = failure.message; content.append(error); });
+      }).catch(failure => {
+        error.textContent = failure.message;
+        content.append(error);
+        if (failure.code !== 'wrong_recipient') return;
+        const switchAccount = action('切换账户', async () => {
+          switchAccount.disabled = true;
+          try {
+            await service.account('logout');
+            switchingAccount = true;
+            dialog.close();
+          } catch (failure) {
+            error.textContent = failure.message;
+            switchAccount.disabled = false;
+          }
+        });
+        content.append(switchAccount);
+      });
     });
+    return switchingAccount ? join(token) : joined;
   }
 
   async function manage({account, metadata, share, leave}) {
@@ -139,18 +157,28 @@
           dialog.close();
         }));
       } else {
+        let recipient;
+        const form = make('form');
+        const label = make('label', '', '对方的账户名');
+        const login = make('input');
+        Object.assign(login, {type:'text', required:true, maxLength:80, autocomplete:'off', autocapitalize:'none', spellcheck:false});
+        label.append(login);
+        const selected = make('p');
+        selected.setAttribute('role', 'status');
         const revoke = task('收回邀请', async () => {
           await service.request(bookPath + 'revoke', {body:{}});
           result.replaceChildren(make('p', '', '邀请已收回。'));
         });
         revoke.hidden = !isShared;
-        content.append(task('生成邀请链接与二维码', async () => {
+        const generate = task('生成邀请链接与二维码', async () => {
+          if (!recipient) return;
+          const target = recipient;
           if (!isShared) {
             await share(account);
             isShared = true;
           }
           revoke.hidden = false;
-          const invitation = await service.request(bookPath + 'invite', {body:{}});
+          const invitation = await service.request(bookPath + 'invite', {body:{recipient:target.id}});
           const url = new URL('journal.html', location.href);
           url.hash = 'invite=' + invitation.token;
           const input = make('input');
@@ -173,12 +201,42 @@
           for (let row = 0; row < size; row++) {
             for (let col = 0; col < size; col++) if (qr.isDark(row,col)) ctx.fillRect((col+4)*4, (row+4)*4, 4, 4);
           }
-          result.replaceChildren(make('p', '', '邀请有效至 ' + new Date(invitation.expires).toLocaleString() + '。'),
+          result.replaceChildren(make('p', '', '已为 ' + target.name + ' 生成邀请，有效至 ' + new Date(invitation.expires).toLocaleString() + '。'),
             canvas, input, task('复制邀请链接', async () => {
               await navigator.clipboard.writeText(input.value);
               error.textContent = '邀请链接已复制。';
             }));
-        }, true), revoke);
+        }, true);
+        generate.hidden = true;
+        const verify = make('button', 'coauthor-button', '核对账户');
+        verify.type = 'submit';
+        const resetRecipient = () => {
+          recipient = null;
+          selected.textContent = '';
+          selected.hidden = generate.hidden = true;
+          error.textContent = '';
+        };
+        resetRecipient();
+        login.addEventListener('input', resetRecipient);
+        form.addEventListener('submit', async event => {
+          event.preventDefault();
+          resetRecipient();
+          verify.disabled = true;
+          const requested = login.value;
+          try {
+            const verified = await service.request('invite-recipient', {body:{login:requested}});
+            if (requested !== login.value) return;
+            recipient = verified;
+            selected.textContent = '邀请 ' + verified.name + '（' + requested.trim() + '）';
+            selected.hidden = generate.hidden = false;
+          } catch (failure) {
+            if (requested === login.value) error.textContent = failure.message;
+          } finally {
+            verify.disabled = false;
+          }
+        });
+        form.append(label, verify, selected);
+        content.append(form, generate, revoke);
       }
     } else {
       content.append(task('退出共同创作', async () => {
