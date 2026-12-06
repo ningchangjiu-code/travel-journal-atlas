@@ -11,12 +11,14 @@
   const operations = window.JournalOperations;
   const params = new URLSearchParams(location.search);
   const journalId = params.get('journal') || journalStore.legacyId;
-  const inviteToken = new URLSearchParams(location.hash.slice(1)).get('invite');
   const atlasEditor = /\/journal\.html$/i.test(location.pathname);
   const $ = (id) => document.getElementById(id);
   const page = $('page');
   const viewport = $('viewport');
   const sheet = $('sheet');
+  const activeLeaf = $('active-leaf');
+  const facingLeaf = $('facing-leaf');
+  const facingPage = $('facing-page');
   const properties = $('properties');
   const layerList = $('layers');
   const imageFile = $('image-file');
@@ -41,6 +43,9 @@
   const geometry = journalGestures;
   let zoomMode = 'fit';
   let scale = 1;
+  let spread = !matchMedia('(max-width: 760px)').matches;
+  let facingEntry;
+  let facingDocument;
   let drag = null;
   let pendingImage = null;
   let fieldInHistory = null;
@@ -62,6 +67,27 @@
   let account;
   let replacingTemplate = false;
   let sharedReady = false;
+  let bookFrameReady = false;
+  let bookFrameStarted = false;
+  let bookMode = false;
+  let requestedBookMode = params.get('book') === '1';
+  let bookReady = false;
+  let bookSyncBusy = false;
+  let bookSyncAgain = false;
+  let bookTextureChanged = false;
+  let bookRenderToken = 0;
+  let bookCurrentPage = 0;
+  let bookSyncTimer = 0;
+  let bookWorkerSurfaceCount = 0;
+  let bookLoadedSurfaceCount = -1;
+  let bookTextureSequence = 0;
+  let bookRevisions = new Map();
+  let bookSyncedRevisions = new Map();
+  const bookTextureUrls = new Set();
+  const bookPendingTextures = new Map();
+  let editorStylesheet;
+  const bookAssetDataUrls = new Map();
+  const bookFrame = $('qbject-book-frame');
   const fieldSessions = new WeakMap();
   const peerPreviews = new Map();
   const sharedUndo = [];
@@ -69,6 +95,11 @@
   const guideX = element('div','alignment-guide guide-x');
   const guideY = element('div','alignment-guide guide-y');
   const selectionBox = element('div','selection-box');
+  const rotationHandle = element('button','rotation-handle');
+  rotationHandle.type = 'button';
+  rotationHandle.dataset.rotateHandle = '';
+  rotationHandle.setAttribute('aria-label','旋转图层');
+  selectionBox.append(rotationHandle);
   for (const [x,y] of [[-1,-1],[1,-1],[-1,1],[1,1]]) {
     const handle=element('span','resize-handle');
     handle.dataset.corner=x+','+y;
@@ -83,7 +114,7 @@
     return {id,document,undo:[],redo:[]};
   }
 
-  function activate(entry) {
+  function activate(entry, keepZoom = false) {
     activeEntry = entry;
     doc = entry.document;
     undo = entry.undo;
@@ -92,11 +123,11 @@
     activeSlot = null;
     cropMode = false;
     fieldInHistory = null;
-    zoomMode = 'fit';
+    if (!keepZoom) zoomMode = 'fit';
     renderAll();
     collaboration?.select(entry.id, null);
-    if(!matchMedia('(prefers-reduced-motion: reduce)').matches) {
-      page.parentElement.animate([{opacity:.55,translate:'0 8px'},{opacity:1,translate:'0 0'}],
+    if(!spread && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      sheet.animate([{opacity:.55,translate:'0 8px'},{opacity:1,translate:'0 0'}],
         {duration:230,easing:'cubic-bezier(.18,.75,.25,1)'});
     }
   }
@@ -112,6 +143,37 @@
     picker.value = activeEntry.id;
     $('page-count').textContent = pages.length + ' 页';
     $('delete-page').disabled = pages.length < 2;
+  }
+
+  function renderSpread() {
+    const index = pages.indexOf(activeEntry);
+    const right = index % 2 === 1;
+    facingEntry = spread ? pages[index + (right ? -1 : 1)] : undefined;
+    const nextDocument = facingEntry?.document;
+    if (nextDocument !== facingDocument) {
+      facingDocument = nextDocument;
+      if (nextDocument) paint(facingPage, nextDocument);
+      else facingPage.replaceChildren();
+    }
+    sheet.classList.toggle('is-spread',spread);
+    activeLeaf.style.order = spread && right ? '1' : '';
+    facingLeaf.hidden = !spread;
+    facingLeaf.classList.toggle('is-empty',!facingEntry);
+    facingPage.hidden = !facingEntry;
+    $('spread-view').setAttribute('aria-pressed',String(spread));
+    $('prev-page').disabled = spread ? index < 2 : index === 0;
+    $('next-page').disabled = spread ? (index - index % 2) + 2 >= pages.length : index + 1 >= pages.length;
+    $('edit-facing').disabled = !facingEntry && pages.length >= 250;
+    $('facing-action').textContent = facingEntry ? '编辑第 ' + (index + (right ? 0 : 2)) + ' 页' : '＋ 新建右页';
+    $('canvas-index').textContent = spread
+      ? (right ? '右页' : '左页') + ' · 第 ' + (index + 1) + ' 页' : '第 ' + (index + 1) + ' 页';
+  }
+
+  function switchPage(entry) {
+    if (!entry || entry === activeEntry || drag?.moved) return;
+    for (const input of properties.querySelectorAll('input,textarea')) finishField(input);
+    activate(entry,entry === facingEntry);
+    queueDraft('已切换手账页');
   }
 
   function notebookSnapshot() {
@@ -142,6 +204,7 @@
     pages = project.entries;
     initialPage = false;
     activate(project.active);
+    touchAllBookPages();
   }
 
   function element(tag, className, text) {
@@ -477,15 +540,16 @@
     const template = currentTemplate();
     $('active-template').textContent = template.name;
     $('canvas-title').textContent = notebook?.title ?? template.name;
-    $('canvas-index').textContent = '第 ' + (pages.indexOf(activeEntry)+1) + ' 页';
     renderPagePicker();
     page.setAttribute('aria-label',template.name + '可编辑手账页面');
     paint(page, doc, true);
+    renderSpread();
     sizePage();
     renderLayers();
     selectionStyles();
     renderInspector();
     updateHistory();
+    updateBookButton();
   }
 
   function remember(before = structuredClone(doc)) {
@@ -588,6 +652,7 @@
           collaboration.enqueue(op, hold);
         }
         renderAll();
+        touchBookPage(activeEntry.id);
         collaboration.select(activeEntry.id, selected);
         if (message) report(message);
       }).catch(error => report(error.message));
@@ -682,6 +747,7 @@
       const value = operationValue(session.op);
       if (sameValue(before, value)) return;
       paintField();
+      touchBookPage(activeEntry.id);
       collaboration.enqueue({...session.op,value}, session.hold);
     }
   }
@@ -882,6 +948,27 @@
     },'已删除「' + layer.name + '」',{...layerOperation(layer.id),before:doc.layers[doc.layers.indexOf(layer)+1]?.id});
   }
 
+  function addTextOnPaper(paperLayer) {
+    if (doc.layers.length >= 500) return report('当前页已达到图层数量上限');
+    const id = newLayerId('text');
+    const template = currentTemplate();
+    const text = model.blankLayer('text',template.width,template.height,id);
+    text.name = '信纸文字';
+    text.text = '';
+    text.fontSize = 22;
+    text.x = Math.round(paperLayer.x + paperLayer.w * .14);
+    text.y = Math.round(paperLayer.y + paperLayer.h * .19);
+    text.w = Math.max(40,Math.round(paperLayer.w * .68));
+    text.h = Math.max(28,Math.round(paperLayer.h * .58));
+    cropMode = false;
+    commit(() => {
+      doc.layers.splice(doc.layers.indexOf(paperLayer) + 1,0,text);
+      selected = id;
+      activeSlot = null;
+    },'已在信纸上添加文字',{kind:'layer-add',page:activeEntry.id,layer:id,before:doc.layers[doc.layers.indexOf(paperLayer)+1]?.id});
+    queueMicrotask(() => properties.querySelector('[data-edit-field]')?.focus());
+  }
+
   function renderInspector() {
     if (!selected) {
       properties.replaceChildren(element('p','hint','点击画布或左侧图层进行编辑。双击照片可替换，拖动图层可移动。'));
@@ -907,6 +994,9 @@
     const layer = getLayer(selected);
     if (!layer) return;
     const controls = [element('p','selection-name',layer.name)];
+    if (layer.type === 'paper' || /信纸|便签/.test(layer.name)) {
+      controls.push(button('在信纸上写字',() => addTextOnPaper(layer),'primary'));
+    }
     if (layer.type === 'text') {
       controls.push(textField('文字内容',layer,'text',{multiline:true,maxLength:800}),
         numericField('字号',layer,'fontSize',10,240),colorField('文字颜色',layer,layer.id));
@@ -973,18 +1063,29 @@
 
   function report(message) { $('status').textContent = message; }
 
-  function fitScale() {
+  function fitScale(width, height, gap) {
     const css = getComputedStyle(viewport);
     const availableW = viewport.clientWidth - parseFloat(css.paddingLeft) - parseFloat(css.paddingRight);
     const availableH = viewport.clientHeight - parseFloat(css.paddingTop) - parseFloat(css.paddingBottom);
-    return Math.max(.08,Math.min(availableW / currentTemplate().width,availableH / currentTemplate().height,1));
+    return Math.max(.08,Math.min((availableW - gap) / width,availableH / height,1));
   }
 
   function sizePage() {
-    scale = zoomMode === 'fit' ? fitScale() : zoomMode;
-    page.style.transform = 'scale(' + scale + ')';
-    sheet.style.width = Math.ceil(currentTemplate().width * scale) + 'px';
-    sheet.style.height = Math.ceil(currentTemplate().height * scale) + 'px';
+    const active = currentTemplate();
+    const facing = model.templates.get(facingEntry?.document.templateId) ?? active;
+    const gap = spread ? parseFloat(getComputedStyle(sheet).columnGap) : 0;
+    const width = active.width + (spread ? facing.width : 0);
+    const height = spread ? Math.max(active.height,facing.height) : active.height;
+    scale = zoomMode === 'fit' ? fitScale(width,height,gap) : zoomMode;
+    const transform = 'scale(' + scale + ')';
+    page.style.transform = facingPage.style.transform = transform;
+    activeLeaf.style.width = active.width * scale + 'px';
+    activeLeaf.style.height = active.height * scale + 'px';
+    facingLeaf.style.width = facing.width * scale + 'px';
+    facingLeaf.style.height = facing.height * scale + 'px';
+    sheet.style.width = width * scale + gap + 'px';
+    sheet.style.height = height * scale + 'px';
+    sheet.style.setProperty('--gutter-left',(activeLeaf.style.order ? facing.width : active.width) * scale + 'px');
     page.style.setProperty('--handle-size',((matchMedia('(max-width: 760px)').matches?24:14)/scale)+'px');
     page.style.setProperty('--edit-stroke',(1.25/scale)+'px');
     $('fit').textContent = Math.round(scale * 100) + '%';
@@ -1077,8 +1178,9 @@
       return;
     }
     const handle=event.target.closest('[data-corner]');
+    const rotating=event.target.closest('[data-rotate-handle]');
     const slot=event.target.closest('[data-photo-slot]')?.dataset.photoSlot;
-    const id=handle?selected:layerAt(event);
+    const id=handle || rotating ? selected : layerAt(event);
     if (id!==selected || (slot && slot!==activeSlot)) select(id,false,slot);
     const layer=getLayer(id);
     if(!layer)return;
@@ -1086,10 +1188,12 @@
     const state=art?photoState(layer,activeSlot):null;
     const crop=state?{...art,state,origin:{...state.crop}}:null;
     const template=currentTemplate();
+    const center={x:layer.x+layer.w/2,y:layer.y+layer.h/2};
     drag={layer,id,pointerType:event.pointerType,points:new Map([[event.pointerId,position]]),
       phasePoints:[position],origin:geometry.copy(layer),phaseOrigin:geometry.copy(layer),crop,
       font:layer.type==='text'?layer.fontSize:null,
-      mode:crop?'crop':handle?'resize':'move',corner:handle?.dataset.corner.split(',').map(Number),
+      mode:crop?'crop':handle?'resize':rotating?'rotate':'move',corner:handle?.dataset.corner.split(',').map(Number),
+      center,rotationStart:Math.atan2(position.y-center.y,position.x-center.x),
       guides:geometry.targets(doc.layers,id,template.width,template.height),moved:false,before:null,
       limits:geometry.scaleLimits(layer,template.width,template.height)};
   }
@@ -1146,6 +1250,12 @@
       result=geometry.pinch(drag.phaseOrigin,first,second,a,b,drag.limits);
     } else if(drag.mode==='resize') {
       result=geometry.scaleFromCorner(drag.phaseOrigin,first,a,...drag.corner,drag.limits);
+    } else if(drag.mode==='rotate') {
+      const rotation = Math.atan2(current.y-drag.center.y,current.x-drag.center.x);
+      let difference = (rotation-drag.rotationStart) * 180 / Math.PI;
+      if(difference > 180) difference -= 360;
+      if(difference < -180) difference += 360;
+      result = {...drag.phaseOrigin,angle:geometry.limit(drag.phaseOrigin.angle+difference,-360,360)};
     } else {
       result={...drag.phaseOrigin,x:drag.phaseOrigin.x+delta.x,y:drag.phaseOrigin.y+delta.y};
       if(snapEnabled && !event.altKey) {
@@ -1296,6 +1406,7 @@
     if (collaboration) return;
     revision++;
     initialPage = false;
+    touchBookPage(activeEntry.id);
     draftDirty = true;
     report(message ?? '保存中…');
     if (!canSave) {
@@ -1331,6 +1442,312 @@
       return Promise.resolve(failed());
     }
   }
+
+  function absoluteBookUrl(value, base = document.baseURI) {
+    if (/^(?:data:|blob:)/.test(value)) return value;
+    return new URL(value,base).href;
+  }
+
+  async function bookAssetDataUrl(value,base) {
+    if (/^(?:data:|#)/.test(value)) return value;
+    const source=absoluteBookUrl(value,base);
+    if(bookAssetDataUrls.has(source))return bookAssetDataUrls.get(source);
+    const request=fetch(source,{credentials:'same-origin'}).then(response=>{
+      if(!response.ok)throw new Error('手账装饰素材暂时无法读取');
+      return response.blob().then(blob=>new Promise((resolve,reject)=>{
+        const reader=new FileReader();
+        reader.onload=()=>resolve(reader.result);
+        reader.onerror=()=>reject(reader.error||new Error('手账装饰素材无法读取'));
+        reader.readAsDataURL(blob);
+      }));
+    });
+    bookAssetDataUrls.set(source,request);
+    try { return await request; }
+    catch(error){bookAssetDataUrls.delete(source);throw error;}
+  }
+
+  async function inlineCssUrls(css,base) {
+    const matches=[...css.matchAll(/url\(\s*(['"]?)(.*?)\1\s*\)/g)];
+    const resolved=await Promise.all(matches.map(match=>bookAssetDataUrl(match[2].trim(),base)));
+    let result=css;
+    for(const [index,match] of matches.entries())result=result.replace(match[0],'url('+JSON.stringify(resolved[index])+')');
+    return result;
+  }
+
+  async function renderedPageTexture(documentModel) {
+    editorStylesheet ??= fetch('style.css').then(response => {
+      if (!response.ok) throw new Error('手账页面样式暂时无法读取');
+      return response.text();
+    });
+    await document.fonts.ready;
+    const template = model.templates.get(documentModel.templateId);
+    if (!template) throw new Error('这页手账的模板无法读取');
+    const canvasSource = element('div','page book-page-texture');
+    canvasSource.setAttribute('aria-hidden','true');
+    paint(canvasSource,documentModel);
+    Object.assign(canvasSource.style,{position:'fixed',left:'-24000px',top:'0',visibility:'hidden',pointerEvents:'none'});
+    document.body.append(canvasSource);
+    try {
+      for (const image of canvasSource.querySelectorAll('img')) {
+        if (image.getAttribute('src')) {
+          image.src=await bookAssetDataUrl(image.getAttribute('src'),document.baseURI);
+          await image.decode();
+        }
+      }
+      for (const node of canvasSource.querySelectorAll('[style]')) {
+        node.style.cssText=await inlineCssUrls(node.style.cssText,document.baseURI);
+      }
+      const stylesheet=await inlineCssUrls(await editorStylesheet,absoluteBookUrl('style.css'));
+      const pageImage=canvasSource.cloneNode(true);
+      pageImage.style.removeProperty('position');
+      pageImage.style.removeProperty('left');
+      pageImage.style.removeProperty('top');
+      pageImage.style.removeProperty('visibility');
+      pageImage.style.removeProperty('pointer-events');
+      const serializedPage=new XMLSerializer().serializeToString(pageImage);
+      const body='<div xmlns="http://www.w3.org/1999/xhtml" style="width:'+template.width+'px;height:'+template.height+'px;overflow:hidden;">'
+        +'<style>'+stylesheet+'</style>'+serializedPage+'</div>';
+      const cssScale=764/template.width;
+      const imageHeight=template.height*cssScale;
+      const imageTop=(1080-imageHeight)/2;
+      const svg='<svg xmlns="http://www.w3.org/2000/svg" xmlns:xhtml="http://www.w3.org/1999/xhtml" width="764" height="1080" viewBox="0 0 764 1080">'
+        +'<rect width="764" height="1080" fill="'+documentModel.background.color+'"/>'
+        +'<foreignObject x="0" y="'+imageTop+'" width="764" height="'+imageHeight+'">'
+        +'<div xmlns="http://www.w3.org/1999/xhtml" style="width:'+template.width+'px;height:'+template.height+'px;transform:scale('+cssScale+');transform-origin:top left;">'
+        +body.slice(body.indexOf('>')+1,body.lastIndexOf('</div>'))+'</div></foreignObject></svg>';
+      return new Blob([svg],{type:'image/svg+xml;charset=utf-8'});
+    } finally {
+      canvasSource.remove();
+    }
+  }
+
+  function postBookMessage(type, values = {}) {
+    const origin=window.location.origin;
+    bookFrame.contentWindow?.postMessage({type,bookId:journalId,...values},origin);
+  }
+
+  function releaseBookTextures() {
+    for (const url of bookTextureUrls) URL.revokeObjectURL(url);
+    bookTextureUrls.clear();
+    bookPendingTextures.clear();
+  }
+
+  function bookPageLabel(index=bookCurrentPage,count=pages.length) {
+    const first=Math.max(0,Math.min(index,count-1));
+    const last=Math.min(count,first+2);
+    const displayed=last-first===1?(first+1):((first+1)+'–'+last);
+    $('book-page-label').textContent=displayed+' / '+count+' 页';
+    $('book-previous').disabled=index<=0;
+    $('book-next').disabled=index+2>=count;
+  }
+
+  function updateBookButton() {
+    const available=pages.length>0 && Boolean(notebook || canSave || collaboration || journalId===journalStore.legacyId);
+    $('open-3d-book').hidden=bookMode||!available;
+    $('return-to-editing').hidden=!bookMode;
+    $('book-view-title').textContent=notebook?.title||'枝间手账';
+    $('book-edit-page').disabled=!available;
+    if (available) bookPageLabel();
+  }
+
+  function touchBookPage(id=activeEntry.id) {
+    bookRevisions.set(id,(bookRevisions.get(id)??0)+1);
+    bookTextureChanged=true;
+    scheduleBookSync();
+  }
+
+  function touchAllBookPages() {
+    for (const entry of pages) bookRevisions.set(entry.id,(bookRevisions.get(entry.id)??0)+1);
+    bookTextureChanged=true;
+    scheduleBookSync();
+  }
+
+  function scheduleBookSync() {
+    if (!bookMode || !bookFrameReady) return;
+    clearTimeout(bookSyncTimer);
+    bookSyncTimer=setTimeout(()=>void syncBookTextures(),300);
+  }
+
+  async function postInitialBook(entrySnapshot) {
+    const surfaces=[];
+    const createUrl=blob=>{
+      const url=URL.createObjectURL(blob);
+      bookTextureUrls.add(url);
+      return url;
+    };
+    for (let index=0;index<entrySnapshot.length;index++) {
+      const blob=await renderedPageTexture(entrySnapshot[index].document);
+      const source=createUrl(blob);
+      surfaces.push({id:entrySnapshot[index].id,source});
+      if(index===0) surfaces.unshift({id:entrySnapshot[0].id,source:createUrl(blob)});
+    }
+    bookWorkerSurfaceCount=entrySnapshot.length;
+    bookSyncedRevisions=new Map(entrySnapshot.map(entry=>[entry.id,bookRevisions.get(entry.id)??0]));
+    postBookMessage('INIT_BOOK',{surfaces});
+  }
+
+  async function syncBookTextures() {
+    if (!bookMode || !bookFrameReady || !pages.length) return;
+    if(bookSyncBusy){bookSyncAgain=true;return;}
+    const currentPages=pages.map(entry=>({id:entry.id,document:entry.document}));
+    const structureChanged=currentPages.length!==bookWorkerSurfaceCount;
+    const changed=structureChanged?currentPages:currentPages.filter(entry=>
+      (bookRevisions.get(entry.id)??0)!==(bookSyncedRevisions.get(entry.id)??-1));
+    if(!changed.length && !bookTextureChanged)return;
+
+    bookSyncBusy=true;
+    const renderToken=++bookRenderToken;
+    const revisions=new Map(currentPages.map(entry=>[entry.id,bookRevisions.get(entry.id)??0]));
+    try {
+      if(structureChanged || bookWorkerSurfaceCount===0){
+        $('book-loading-message').textContent='正在装订新的书页…';
+        $('book-loading').hidden=false;
+        bookFrame.hidden=true;
+        await postInitialBook(currentPages);
+        if(renderToken!==bookRenderToken)return;
+        bookLoadedSurfaceCount=-1;
+        bookTextureChanged=false;
+        return;
+      }
+
+      const rendered=new Map();
+      for(const entry of changed){
+        if(renderToken!==bookRenderToken)return;
+        rendered.set(entry.id,await renderedPageTexture(entry.document));
+      }
+      if(renderToken!==bookRenderToken)return;
+      for(const entry of changed){
+        const createUrl=()=>{
+          const url=URL.createObjectURL(rendered.get(entry.id));
+          bookTextureUrls.add(url);
+          return url;
+        };
+        const pageIndex=currentPages.findIndex(candidate=>candidate.id===entry.id);
+        const updateSurface=(textureIndex)=>{
+          const updateId=String(++bookTextureSequence)+'-'+textureIndex;
+          const source=createUrl();
+          bookPendingTextures.set(updateId,source);
+          postBookMessage('UPDATE_PAGE',{pageIndex:textureIndex,source,updateId});
+        };
+        updateSurface(pageIndex+2);
+        if(pageIndex===0)updateSurface(0);
+        bookSyncedRevisions.set(entry.id,revisions.get(entry.id));
+      }
+      bookTextureChanged=false;
+    }catch(error){
+      $('book-error').textContent=error instanceof Error?error.message:'手账页纹理生成失败';
+      $('book-error').hidden=false;
+    }finally{
+      bookSyncBusy=false;
+      if(bookSyncAgain){bookSyncAgain=false;scheduleBookSync();}
+    }
+  }
+
+  async function setBookView(enabled,{updateHistory=true,replace=false}={}) {
+    if(enabled===bookMode)return;
+    if(enabled){
+      for(const input of properties.querySelectorAll('input,textarea'))finishField(input);
+      if(drag?.moved)endInteraction({pointerId:drag.points.keys().next().value});
+      await flushDraft();
+    }
+    bookMode=enabled;
+    document.body.classList.toggle('book-mode',enabled);
+    $('book-view').hidden=!enabled;
+    $('open-3d-book').hidden=enabled||!pages.length;
+    $('return-to-editing').hidden=!enabled;
+    $('book-error').hidden=true;
+    if(updateHistory){
+      const address=new URL(location.href);
+      if(enabled)address.searchParams.set('book','1');else address.searchParams.delete('book');
+      history[replace?'replaceState':'pushState']({book:enabled},'',address);
+    }
+    if(enabled){
+      if(!bookFrameStarted){
+        bookFrameStarted=true;
+        bookFrame.src=new URL('vendor/qbject-book/embedded.html',document.baseURI).href;
+      }else if(bookReady)postBookMessage('RESUME_BOOK');
+      bookFrame.hidden=false;
+      $('book-loading').hidden=bookReady;
+      $('book-loading-message').textContent='正在装订这本手账…';
+      bookPageLabel();
+      scheduleBookSync();
+    }else{
+      if(bookReady)postBookMessage('PAUSE_BOOK');
+      $('book-loading').hidden=true;
+      bookFrame.hidden=true;
+    }
+  }
+
+  bookFrame.addEventListener('load',()=>{
+    if(!bookFrameStarted)return;
+    bookFrameReady=true;
+    scheduleBookSync();
+  });
+  window.addEventListener('message',event=>{
+    if(event.origin!==location.origin||event.source!==bookFrame.contentWindow)return;
+    const message=event.data;
+    if(!message||typeof message!=='object'||typeof message.type!=='string')return;
+    if(message.type==='BOOK_LOADED'&&message.bookId===''){
+      bookFrameReady=true;
+      scheduleBookSync();
+      return;
+    }
+    if(message.bookId!==journalId)return;
+    if(message.type==='BOOK_TEXTURES_READY'){
+      releaseBookTextures();
+      return;
+    }
+    if(message.type==='PAGE_TEXTURE_READY'){
+      const source=bookPendingTextures.get(message.updateId);
+      if(source){URL.revokeObjectURL(source);bookTextureUrls.delete(source);bookPendingTextures.delete(message.updateId);}
+      return;
+    }
+    if(message.type==='BOOK_READY'){
+      bookReady=true;
+      bookCurrentPage=Math.max(0,Math.min(pages.length-1,Number(message.pageIndex)||0));
+      bookLoadedSurfaceCount=Number(message.pageCount)||pages.length;
+      bookFrame.hidden=false;
+      $('book-loading').hidden=true;
+      bookPageLabel();
+      if(bookTextureChanged)scheduleBookSync();
+      return;
+    }
+    if(message.type==='PAGE_CHANGED'){
+      const visiblePage=Math.max(0,Math.min(pages.length-1,Number(message.pageIndex)||0));
+      bookCurrentPage=Math.min(pages.length-1,Math.floor(visiblePage/2)*2);
+      bookPageLabel();
+      return;
+    }
+    if(message.type==='PAGE_CLICK'){
+      const entry=pages[Math.max(0,Math.min(pages.length-1,Number(message.pageIndex)||0))];
+      if(entry)void setBookView(false).then(()=>switchPage(entry));
+      return;
+    }
+    if(message.type==='BOOK_ERROR'){
+      $('book-loading').hidden=true;
+      bookFrame.hidden=true;
+      $('book-error').textContent=typeof message.message==='string'?message.message:'立体手账暂时无法打开';
+      $('book-error').hidden=false;
+    }
+  });
+
+  $('open-3d-book').addEventListener('click',()=>void setBookView(true));
+  $('return-to-editing').addEventListener('click',()=>void setBookView(false));
+  $('book-previous').addEventListener('click',()=>{
+    bookCurrentPage=Math.max(0,bookCurrentPage-2);
+    postBookMessage('TURN_PAGE',{pageIndex:bookCurrentPage});
+  });
+  $('book-next').addEventListener('click',()=>{
+    bookCurrentPage=Math.min(pages.length-1,bookCurrentPage+2);
+    postBookMessage('TURN_PAGE',{pageIndex:bookCurrentPage});
+  });
+  $('book-edit-page').addEventListener('click',()=>{
+    const entry=pages[Math.max(0,Math.min(pages.length-1,bookCurrentPage))];
+    if(entry)void setBookView(false).then(()=>switchPage(entry));
+  });
+  window.addEventListener('popstate',()=>{
+    void setBookView(new URLSearchParams(location.search).get('book')==='1',{updateHistory:false});
+  });
 
   async function prepareTravelPage(seed) {
     const templateId = model.templates.has(seed.templateId) ? seed.templateId : 'botany-travel';
@@ -1459,8 +1876,9 @@
     }
     if (!sameValue(previousPageIds,pages.map(entry => entry.id))) {
       renderPagePicker();
-      $('canvas-index').textContent = '第 ' + (pages.indexOf(activeEntry) + 1) + ' 页';
     }
+    renderSpread();
+    sizePage();
     selectionStyles();
     for (const [key,values] of peerPreviews) paintPeerPreview(key,values);
   }
@@ -1519,6 +1937,7 @@
       peerPreviews.set(message.key, message.values);
       paintPeerPreview(message.key, message.values);
     } else coauthorMarks();
+    if ((message.type === 'snapshot' || message.type === 'change') && message.op?.kind !== 'place') touchAllBookPages();
     $('coauthor-save').textContent = collaboration.status();
     $('coauthor-recovery').hidden = !collaboration.pending.some(entry => entry.conflict);
   }
@@ -1530,6 +1949,26 @@
     await collaboration.open();
   }
 
+  async function shareDraft(currentAccount = account) {
+    account=currentAccount;
+    loadingParts.forEach(node => { node.inert = true; });
+    try {
+      if (!await flushDraft()) throw new Error('请先保存手账草稿');
+      const metadata=await service.request('share',{body:{metadata:notebook,snapshot:notebookSnapshot()}});
+      canSave=false;
+      showTravelContext(metadata);
+      $('coauthor-strip').hidden=false;
+      const url=new URL(location.href);
+      url.searchParams.set('shared','1');
+      url.searchParams.delete('invite');
+      url.searchParams.delete('inviteFriend');
+      history.replaceState(null,'',url);
+      await openShared();
+      await journalStore.markShared(journalId);
+      return metadata;
+    } finally { unlockEditor(true); }
+  }
+
   async function coauthorDialog() {
     try {
       account = await service.user() || await collaborationUI.accountDialog();
@@ -1539,21 +1978,7 @@
         return;
       }
       await collaborationUI.manage({account, metadata:notebook, leave:() => location.assign('index.html#journals'),
-        share:async () => {
-          loadingParts.forEach(node => { node.inert = true; });
-          try {
-            if (!await flushDraft()) throw new Error('请先保存手账草稿');
-            const metadata = await service.request('share', {body:{metadata:notebook,snapshot:notebookSnapshot()}});
-            canSave = false;
-            showTravelContext(metadata);
-            const url = new URL(location.href);
-            url.searchParams.set('shared','1');
-            url.searchParams.delete('invite');
-            history.replaceState(null,'',url);
-            await openShared();
-            await journalStore.markShared(journalId);
-          } finally { unlockEditor(true); }
-        }});
+        share:() => shareDraft(account)});
     } catch (error) { report(error.message); }
   }
 
@@ -1564,13 +1989,6 @@
     showTravelContext(null);
     let chooseTemplate = false;
     try {
-      if (inviteToken && service) {
-        document.querySelector('.brand-label').textContent = '旅途手记';
-        const joined = await collaborationUI.join(inviteToken);
-        if (joined) location.replace('journal.html?journal=' + encodeURIComponent(joined) + '&shared=1');
-        else report('可重新打开邀请链接加入共创');
-        return;
-      }
       const record = await journalStore.get(journalId);
       if (!legacy && service && (params.has('shared') || record?.metadata.shared || !record || service.signedIn())) {
         try {
@@ -1584,7 +2002,6 @@
             $('coauthor-strip').hidden = false;
             report('');
             await openShared();
-            if (params.has('invite')) void coauthorDialog();
             return;
           }
         } catch (error) {
@@ -1618,13 +2035,28 @@
         if (draft) restoreNotebook(openProject(draft));
         else throw new Error('手账未能自动保存');
         report(photoSkipped ? '可从相框替换旅行照片' : '已创建手账，编辑会自动保存');
+        const inviteFriend=params.get('inviteFriend');
+        if(inviteFriend && service && await service.available()){
+          collaborationUI.startInboxNotifications();
+          account=await service.user();
+          if(account){
+            try{
+              await shareDraft(account);
+              await service.request('books/'+journalId+'/invite',{body:{contactId:inviteFriend}});
+              report('手账已保存，一封共创邀请信已寄出。');
+              return;
+            }catch(error){
+              report('手账已保存，邀请暂未送出：'+error.message);
+            }
+          }
+        }
       } else {
         report('选择模板开始制作');
         chooseTemplate = true;
       }
       if (!legacy && await service?.available()) {
         $('coauthor-strip').hidden = false;
-        if (params.has('invite')) void coauthorDialog();
+        collaborationUI.startInboxNotifications();
       }
     } catch {
       report(canSave ? '手账读取遇到问题，可导出工程文件' : '此处暂时无法使用草稿，可导出工程文件');
@@ -1632,6 +2064,11 @@
     } finally {
       unlockEditor(legacy || Boolean(canSave || collaboration));
       if (chooseTemplate) openBrowser('templates');
+      updateBookButton();
+      if (requestedBookMode && !chooseTemplate && pages.length && (canSave || collaboration)) {
+        requestedBookMode=false;
+        void setBookView(true,{updateHistory:false});
+      }
     }
   }
 
@@ -1661,16 +2098,13 @@
     }
   }
 
-  imageFile.addEventListener('change',async () => {
-    const request = pendingImage;
-    const [file] = imageFile.files;
-    pendingImage = null;
+  async function placeImageFile(file,request) {
     if (!file || !request) return;
     try {
       const asset = await photoData(file);
       if (doc !== request.model || activeEntry.id !== request.page) return;
       if (request.add) {
-        addBlankLayer('photo', asset);
+        addBlankLayer('photo',asset,request.point);
         return;
       }
       const item = request.id === backgroundId ? doc.background : getLayer(request.id);
@@ -1687,6 +2121,52 @@
     } catch (error) {
       report(error.message);
     }
+  }
+
+  imageFile.addEventListener('change',() => {
+    const request=pendingImage;
+    const [file]=imageFile.files;
+    pendingImage=null;
+    void placeImageFile(file,request);
+  });
+
+  function imageFiles(transfer) {
+    const files=[...(transfer?.files ?? [])].filter(file=>file.type.startsWith('image/'));
+    if(files.length)return files;
+    return [...(transfer?.items ?? [])].map(item=>item.kind==='file'?item.getAsFile():null)
+      .filter(file=>file?.type.startsWith('image/'));
+  }
+
+  function acceptImageDrop(event) {
+    const files=imageFiles(event.dataTransfer);
+    if(!files.length)return;
+    event.preventDefault();
+    const id=layerAt(event);
+    const layer=getLayer(id);
+    const slot=event.target.closest('[data-photo-slot]')?.dataset.photoSlot;
+    const replace=layer && ['photo','stamp'].includes(layer.type)?layer:null;
+    const point=pointOnPage(event);
+    files.forEach((file,index)=>{
+      const request=replace && index===0
+        ? {id:replace.id,slot,model:doc,page:activeEntry.id}
+        : {add:true,point:{x:point.x+index*22,y:point.y+index*22},model:doc,page:activeEntry.id};
+      void placeImageFile(file,request);
+    });
+  }
+
+  page.addEventListener('dragover',event=>{
+    if(imageFiles(event.dataTransfer).length)event.preventDefault();
+  });
+  page.addEventListener('drop',acceptImageDrop);
+  document.addEventListener('paste',event=>{
+    const files=imageFiles(event.clipboardData);
+    if(!files.length)return;
+    event.preventDefault();
+    const layer=getLayer(selected);
+    const point=layer?{x:layer.x+layer.w/2,y:layer.y+layer.h/2}
+      :{x:currentTemplate().width/2,y:currentTemplate().height/2};
+    files.forEach((file,index)=>void placeImageFile(file,{add:true,
+      point:{x:point.x+index*22,y:point.y+index*22},model:doc,page:activeEntry.id}));
   });
 
   function useTemplate(template) {
@@ -1701,12 +2181,13 @@
       browse.close();
       return;
     }
-    if (!initialPage && pages.length >= 250) {
-      browse.close();
-      report('当前手账本已达到页面数量上限');
-      return;
-    }
-    const entry = pageEntry(model.createPage(template.id));
+    addPage(model.createPage(template.id),'已新建「' + template.name + '」');
+    browse.close();
+  }
+
+  function addPage(document, message, append = false) {
+    if (pages.length >= 250) return report('当前手账本已达到页面数量上限');
+    const entry = pageEntry(document);
     if (collaboration) {
       const op = {kind:'page-add',page:entry.id,after:pages.at(-1).id,value:entry.document};
       void runShared(op, hold => {
@@ -1714,16 +2195,14 @@
         recordShared(op,null);
         pages.push(entry);
         activate(entry);
-        report('已新建「' + template.name + '」');
+        report(message);
       }).catch(error => report(error.message));
-      browse.close();
       return;
     }
-    if (initialPage) pages = [entry];
+    if (initialPage && !append) pages = [entry];
     else pages.push(entry);
     activate(entry);
-    queueDraft('已新建「' + template.name + '」');
-    browse.close();
+    queueDraft(message);
   }
 
   function addMaterial(asset) {
@@ -1750,12 +2229,16 @@
     browse.close();
   }
 
-  function addBlankLayer(kind, image) {
+  function addBlankLayer(kind, image, dropPoint) {
     if (doc.layers.length >= 500) return report('当前页已达到图层数量上限');
     const id = newLayerId(kind);
     const template = currentTemplate();
     const layer = model.blankLayer(kind, template.width, template.height, id);
     if (image) layer.asset = image;
+    if (dropPoint) {
+      layer.x = geometry.limit(dropPoint.x-layer.w/2,-template.width,template.width-layer.w);
+      layer.y = geometry.limit(dropPoint.y-layer.h/2,-template.height,template.height-layer.h);
+    }
     commit(() => {
       doc.layers.push(layer);
       selected = id;
@@ -1855,14 +2338,18 @@
     const styles=element('select','collection-select');
     styles.setAttribute('aria-label','素材风格');
     styles.append(option('','全部风格'));
-    for(const style of catalog.styles ?? [])styles.append(option(style,style));
+    const availableStyles = isAssets ? catalog.styles : new Set(catalog.templates.flatMap(template=>template.styles));
+    for(const style of availableStyles)styles.append(option(style,style));
     styles.value=styleFilter;
     styles.addEventListener('change',()=>{styleFilter=styles.value;assetLimit=40;showTiles();});
     top.append(search,styles);
     if (isAssets) {
       const sources=element('select','collection-select');
-      sources.setAttribute('aria-label','来源模板');
+      sources.setAttribute('aria-label','素材来源');
       sources.append(option('','全部来源'));
+      for (const name of new Set(Object.values(catalog.assets).map(asset=>asset.collection).filter(Boolean))) {
+        sources.append(option('collection:' + name,name));
+      }
       for(const template of catalog.templates)sources.append(option(template.id,template.name));
       sources.value=sourceFilter;
       sources.addEventListener('change',()=>{sourceFilter=sources.value;assetLimit=40;showTiles();});
@@ -1916,10 +2403,10 @@
   }
 
   function materialTiles() {
-    const rank=asset=>asset.collection==='本批精选'?0:asset.collection==='小尺寸装饰'?2:1;
+    const rank=asset=>asset.collection==='冬日手绘'?(asset.credit?-1:-2):asset.collection==='本批精选'?0:asset.collection==='小尺寸装饰'?2:1;
     const matches=Object.values(catalog.assets).filter(asset =>
       (!categoryFilter || asset.category === categoryFilter) &&
-      (!sourceFilter || asset.templates.includes(sourceFilter)) &&
+      (!sourceFilter || sourceFilter === 'collection:' + asset.collection || asset.templates.includes(sourceFilter)) &&
       (!styleFilter || asset.styles.includes(styleFilter)) &&
       matchesQuery([asset.name,asset.id,...asset.styles])).sort((a,b)=>rank(a)-rank(b));
     $('asset-count').textContent=matches.length+' 件';
@@ -1934,7 +2421,9 @@
       tile.title=asset.type==='background'?'设为背景':'添加到当前页';
       tile.setAttribute('aria-label',tile.title+' · '+asset.name);
       const label=element('span','material-label');
-      const type=asset.type==='photo'?asset.props.frame.slots.length+' 个照片位':asset.styles[0];
+      const type=asset.credit ? asset.credit + ' · 原图拆分'
+        : asset.type==='photo' ? asset.props.frame.slots.length+' 个照片位'
+        : asset.collection==='冬日手绘' ? asset.styles.at(-1) : asset.styles[0];
       label.append(element('strong','',asset.name),element('small','',type));
       tile.append(assetPreview(asset),label);
       tile.addEventListener('click',()=>addMaterial(asset));
@@ -2000,11 +2489,25 @@
   }
 
   $('page-picker').addEventListener('change',(event) => {
-    const entry = pages.find(item => item.id === event.target.value);
-    if (!entry || entry === activeEntry || drag?.moved) return;
-    for (const input of properties.querySelectorAll('input,textarea')) finishField(input);
-    activate(entry);
-    queueDraft('已切换手账页');
+    switchPage(pages.find(item => item.id === event.target.value));
+  });
+  $('spread-view').addEventListener('click',() => {
+    spread = !spread;
+    zoomMode = 'fit';
+    renderSpread();
+    sizePage();
+  });
+  $('prev-page').addEventListener('click',() => {
+    const index = pages.indexOf(activeEntry);
+    switchPage(pages[spread ? index - index % 2 - 2 : index - 1]);
+  });
+  $('next-page').addEventListener('click',() => {
+    const index = pages.indexOf(activeEntry);
+    switchPage(pages[spread ? index - index % 2 + 2 : index + 1]);
+  });
+  $('edit-facing').addEventListener('click',() => {
+    if (facingEntry) return switchPage(facingEntry);
+    addPage(model.createPage('blank-paper'),'已新建右页',true);
   });
   $('open-templates').addEventListener('click',() => openBrowser('templates'));
   $('replace-page-template').addEventListener('click',() => openBrowser('replace-template'));
@@ -2071,7 +2574,8 @@
       const op = {kind:'place',value:name};
       void runShared(op, hold => collaboration.enqueue(op,hold)).catch(error => report(error.message));
     } else {
-      showTravelContext({...notebook, placeName: name, location: {...notebook.location, name}});
+      notebook = {...notebook, placeName:name, location:{...notebook.location,name}};
+      showTravelContext(notebook);
     }
     $('travel-place-name-form').hidden = true;
     $('rename-travel-place').focus();

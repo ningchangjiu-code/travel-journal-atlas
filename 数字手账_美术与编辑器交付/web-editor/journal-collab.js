@@ -10,6 +10,7 @@
   let identity;
   let checking;
   let hasService;
+  const mailboxWatchers = new Set();
   try { identity = JSON.parse(localStorage.getItem(storageKey)); } catch {}
 
   class ServiceError extends Error {
@@ -39,6 +40,7 @@
   function setIdentity(next) {
     identity = next;
     checking = null;
+    for (const watcher of mailboxWatchers) watcher.reconnect();
     try {
       if (next) localStorage.setItem(storageKey, JSON.stringify(next));
       else localStorage.removeItem(storageKey);
@@ -82,6 +84,53 @@
     const next = await request(mode, {body});
     setIdentity(next);
     return next.user;
+  }
+
+  function watchMailbox(callback) {
+    const watcher = {controller:null, retry:null, closed:false, reconnect:null};
+    async function connect() {
+      if (watcher.closed || !identity?.session || !origin) return;
+      const controller = watcher.controller = new AbortController();
+      try {
+        const response = await fetch(origin + '/api/collab/mailbox/events', {
+          headers:{Authorization:'Bearer ' + identity.session}, credentials:'omit', signal:controller.signal
+        });
+        if (!response.ok || !response.body) throw new ServiceError(response.status, await response.json().catch(() => null));
+        const reader = response.body.getReader();
+        const decoder = new TextDecoder();
+        let buffer = '';
+        while (!watcher.closed && watcher.controller === controller) {
+          const {done, value} = await reader.read();
+          if (done) break;
+          buffer += decoder.decode(value, {stream:true});
+          let boundary;
+          while ((boundary = buffer.indexOf('\n\n')) >= 0) {
+            const line = buffer.slice(0,boundary);
+            buffer = buffer.slice(boundary + 2);
+            if (line.startsWith('data: ')) callback(JSON.parse(line.slice(6)));
+          }
+        }
+      } catch (error) {
+        if (!watcher.closed && error.status !== 401) console.warn('Mailbox connection:',error.message);
+      } finally {
+        if (watcher.controller === controller) watcher.controller = null;
+        if (!watcher.closed && identity?.session) watcher.retry = setTimeout(connect,connectDelay);
+      }
+    }
+    watcher.reconnect = () => {
+      clearTimeout(watcher.retry);
+      watcher.controller?.abort();
+      watcher.controller = null;
+      if (!watcher.closed && identity?.session) void connect();
+    };
+    mailboxWatchers.add(watcher);
+    watcher.reconnect();
+    return () => {
+      watcher.closed = true;
+      clearTimeout(watcher.retry);
+      watcher.controller?.abort();
+      mailboxWatchers.delete(watcher);
+    };
   }
 
   function outbox() {
@@ -501,6 +550,6 @@
     }
   }
 
-  window.JournalCollab = Object.freeze({available, user, account, request, Notebook, uuid,
+  window.JournalCollab = Object.freeze({available, user, account, request, watchMailbox, Notebook, uuid,
     configured: Boolean(origin), signedIn: () => Boolean(identity?.session)});
 })();

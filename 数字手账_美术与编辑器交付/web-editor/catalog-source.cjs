@@ -1,6 +1,7 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const legacy = require('./legacy-spring.json');
+const winter = require('./winter-materials.json');
 const images = structuredClone(legacy.assets);
 const assets = {};
 const templates = [];
@@ -333,5 +334,23 @@ for (const template of templates) {
   }
 }
 const catalog=require('./curated-catalog.cjs')({schemaVersion:2,categories,images,assets,templates});
+templates.push({id:'blank-paper',name:'空白手账',description:'一张可以自由排版的象牙手工纸',
+  width:1086,height:1448,backgroundAsset:'background-warm',background:{...backgrounds.warm,holes:false},
+  layers:[],preview:{photos:{},text:{},covers:{}},styles:[]});
+assets['background-warm'].templates.push('blank-paper');
+const winterStyles = new Set(['冬日手绘']);
+for (const item of winter.items) {
+  const [source,group,filename] = item.file.split('/');
+  const id = 'winter-' + group + '-' + path.basename(filename,'.png');
+  const category = /(?:^|-)tape\b/.test(filename) ? 'tape'
+    : group === '06-stationery' || /(?:envelope|lettering|notes|tag|card|frame|ticket)/.test(filename) ? 'notes'
+    : 'illustration';
+  const credit = source === '01-reference' ? winter.referenceCredit : undefined;
+  images[id] = {src:'assets/journal/winter/' + item.file,name:item.name};
+  assets[id] = {id,name:item.name,category,type:'sticker',w:item.width,h:item.height,
+    styles:['冬日手绘',item.theme],props:{asset:id},templates:[],collection:'冬日手绘',credit};
+  winterStyles.add(item.theme);
+}
+catalog.styles.push(...winterStyles);
 if (require.main === module) fs.writeFileSync(path.join(__dirname,'catalog.json'),JSON.stringify(catalog,null,2)+'\n');
 module.exports=catalog;

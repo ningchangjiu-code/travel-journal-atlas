@@ -53,6 +53,20 @@
 .layer-tools { display: flex; gap: 4px; flex-wrap: wrap; margin: 0 17px 8px; }
 .layer-tools button, .notebook-nav button { padding: 3px 6px; font-size: 11px; }
 .notebook-nav .page-actions { display: flex; gap: 5px; margin-top: 5px; flex-wrap: wrap; }
+.mailbox-letter { padding:10px 12px; margin:8px 0; border:1px solid #e5d8c1; border-radius:7px 12px 6px 11px; background:#fffdf5; }
+.mailbox-letter p { margin:3px 0 8px; }
+.mailbox-actions { display:flex; gap:8px; align-items:center; }
+.mailbox-state,.mailbox-preference { color:#77735f; font-size:12px; }
+.mailbox-contact { margin:5px 0; color:#555a48; }
+.mailbox-default,.mailbox-contact-picker { width:100%; padding:8px 10px; border:1px solid #d9cdb4; border-radius:6px; background:#fffdf7; color:#3d4d39; }
+.mail-sent { padding:12px; border-radius:6px 12px 5px 12px; background:#f1f1e6; color:#526148; }
+.mail-arrival { position:fixed; z-index:10000; top:max(18px,env(safe-area-inset-top)); right:18px; display:flex; align-items:center; gap:10px;
+  max-width:min(410px,calc(100vw - 36px)); padding:12px 15px; border:1px solid #dfc9a9; border-radius:7px 13px 7px 14px;
+  background:#fff9eb; color:#4c4b3c; box-shadow:0 8px 24px #44352126; animation:letter-drift .42s cubic-bezier(.18,.85,.3,1.18) both; }
+.mail-arrival-icon { color:#936748; font-size:20px; }
+.mail-arrival .coauthor-button { flex:none; }
+.inbox-entry { margin-inline-start:8px; white-space:nowrap; }
+@keyframes letter-drift { from { opacity:0; transform:translate(55px,-14px) rotate(4deg); } to { opacity:1; transform:translate(0) rotate(0); } }
 @media (max-width: 760px) {
   .coauthor-note { display: none; }
   .coauthor-strip .coauthor-button { padding-inline: 5px; font-size: 11px; }

@@ -22,7 +22,16 @@ jobs:
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
       - uses: actions/configure-pages@v5
+      - name: Install the pinned Qbject book dependencies
+        working-directory: third_party/the-book-of-qbject
+        run: npm ci
+      - name: Build the original and embedded Qbject books
+        working-directory: third_party/the-book-of-qbject
+        run: npm run build
       - name: Prepare static site
         env:
           ATLAS_AMAP_SERVICE_ORIGIN: ${{ vars.ATLAS_AMAP_SERVICE_ORIGIN }}

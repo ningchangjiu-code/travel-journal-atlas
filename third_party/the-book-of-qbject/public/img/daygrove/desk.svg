@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="2200" height="1500" viewBox="0 0 2200 1500">
+	<defs>
+		<linearGradient id="desk" x2="0" y2="1">
+			<stop stop-color="#e9e5d8" />
+			<stop offset=".54" stop-color="#ded9cb" />
+			<stop offset="1" stop-color="#d2cdbf" />
+		</linearGradient>
+		<radialGradient id="light" cx="50%" cy="42%" r="72%">
+			<stop stop-color="#faf7ec" stop-opacity=".72" />
+			<stop offset="1" stop-color="#faf7ec" stop-opacity="0" />
+		</radialGradient>
+		<pattern id="grain" width="240" height="120" patternUnits="userSpaceOnUse">
+			<path d="M0 24h240M0 87h240" stroke="#8c866f" stroke-opacity=".035" />
+			<path d="M24 0v120M179 0v120" stroke="#fffdf6" stroke-opacity=".06" />
+		</pattern>
+	</defs>
+	<rect width="2200" height="1500" fill="url(#desk)" />
+	<rect width="2200" height="1500" fill="url(#light)" />
+	<rect width="2200" height="1500" fill="url(#grain)" />
+</svg>

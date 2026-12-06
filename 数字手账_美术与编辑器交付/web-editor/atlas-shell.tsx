@@ -179,7 +179,7 @@ type Memory = {
   title?: string;
   story?: string;
   coordinates: string;
-  journals: { id: string; title: string; date: string; href: string; collaboration?: string }[];
+  journals: { id: string; title: string; date: string; href: string; editing?: string; collaboration?: string }[];
   close: () => void;
   createJournal: () => void;
   showStreets?: () => void;
@@ -203,20 +203,29 @@ function PlaceMemory({ name, photo, tripName, subtitle, title, story, coordinate
     <button type="button" className="icon-button detail-close" aria-label="关闭地点回忆" onClick={close}><Icon name="close"/></button>
     <MemoryPicture key={photo} src={photo} name={name}/>
     <div className="detail-body">
-      <p className="detail-trip">{tripName}</p>
+      <p className="detail-eyebrow"><span className="detail-seal">{tripName}</span></p>
       <h2 id="detail-title" tabIndex={-1}>{name}</h2>
-      <p className="detail-meta">{subtitle}</p>
+      {subtitle && <p className="detail-meta">{subtitle}</p>}
       {title && <h3>{title}</h3>}
       {story && <p className="detail-story">{story}</p>}
-      <div className="detail-journals">
-        {journals.map(book => <div className="detail-journal-entry" key={book.id}><a className="button button-dark detail-journal-link" href={book.href}>
+      {journals.length > 0 && <div className="detail-journals">
+        {journals.map(book => <div className="detail-journal-entry" key={book.id}><a className="detail-row detail-journal-link" href={book.href}>
           <Icon name="book"/><span>{book.title}{book.date && <small>{book.date}</small>}</span>
-        </a>{book.collaboration && <a className="coauthor-text-action" href={book.collaboration}>一起写</a>}</div>)}
-        <button type="button" className={'button ' + (journals.length ? 'button-outline' : 'button-dark')} onClick={createJournal}><Icon name="plus"/>在这里写一篇新手账</button>
-        {showStreets && <button type="button" className="button button-outline" onClick={showStreets}><Icon name="map"/>查看街道地图</button>}
-      </div>
+          <Icon name="chevron"/>
+          </a>{(book.editing || book.collaboration) && <div className="detail-book-actions">
+            {book.editing && <a className="coauthor-text-action" href={book.editing}>继续编辑</a>}
+            {book.collaboration && <a className="coauthor-text-action" href={book.collaboration}>一起写</a>}
+          </div>}</div>)}
+      </div>}
       <div className="detail-actions">
-        <span className="mini-location"><Icon name="pin"/>{coordinates}</span>
+        <button type="button" className="button button-dark detail-write" onClick={createJournal}><Icon name="plus"/>写一篇新手账</button>
+        {showStreets && <button type="button" className="quiet-button detail-streets" onClick={showStreets}>查看街道地图<Icon name="chevron"/></button>}
+      </div>
+      <div className="detail-footer">
+        <details className="detail-coordinates" key={name + coordinates}>
+          <summary>经纬度<Icon name="chevron"/></summary>
+          <p>{coordinates}</p>
+        </details>
         {edit && <button type="button" className="quiet-button" onClick={edit}><Icon name="edit"/>编辑旧地点</button>}
       </div>
     </div>
@@ -227,10 +236,10 @@ function PlaceGroupMemory({ name, places, close }: PlaceGroup) {
   return <>
     <button type="button" className="icon-button detail-close" aria-label="关闭足迹" onClick={close}><Icon name="close"/></button>
     <div className="detail-body">
-      <p className="detail-trip">{places.length} 处足迹</p>
+      <p className="detail-eyebrow">{places.length} 处足迹</p>
       <h2 id="detail-title" tabIndex={-1}>{name}</h2>
       <div className="detail-journals">
-        {places.map(place => <button type="button" className="button button-outline detail-group-row" key={place.id} onClick={place.select}>
+        {places.map(place => <button type="button" className="detail-row" key={place.id} onClick={place.select}>
           <Icon name="pin"/><span>{place.name}{place.count > 0 && <small>{place.count} 篇手账</small>}</span><Icon name="chevron"/>
         </button>)}
       </div>

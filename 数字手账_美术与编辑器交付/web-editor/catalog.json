@@ -1821,6 +1821,702 @@
     "frame-0539-slot-01": {
       "name": "透明 CD 保护套遮罩",
       "src": "assets/journal/frames/masks/frame-0539-slot-01.png"
+    },
+    "winter-page-1-paper-tape": {
+      "src": "assets/journal/winter/01-reference/page-1/paper-tape.png",
+      "name": "手绘纸胶带"
+    },
+    "winter-page-1-hanging-tag": {
+      "src": "assets/journal/winter/01-reference/page-1/hanging-tag.png",
+      "name": "旧纸吊签"
+    },
+    "winter-page-1-wine-glass": {
+      "src": "assets/journal/winter/01-reference/page-1/wine-glass.png",
+      "name": "红酒杯"
+    },
+    "winter-page-1-winter-mugs": {
+      "src": "assets/journal/winter/01-reference/page-1/winter-mugs.png",
+      "name": "两杯冬日热饮"
+    },
+    "winter-page-1-december-lettering": {
+      "src": "assets/journal/winter/01-reference/page-1/december-lettering.png",
+      "name": "December 手写标题"
+    },
+    "winter-page-1-winter-blessings-lettering": {
+      "src": "assets/journal/winter/01-reference/page-1/winter-blessings-lettering.png",
+      "name": "Winter Blessings 手写标题"
+    },
+    "winter-page-1-blue-ceiling-lamp": {
+      "src": "assets/journal/winter/01-reference/page-1/blue-ceiling-lamp.png",
+      "name": "蓝灰玻璃吊灯"
+    },
+    "winter-page-1-cat-on-branch": {
+      "src": "assets/journal/winter/01-reference/page-1/cat-on-branch.png",
+      "name": "树枝上打盹的白猫"
+    },
+    "winter-page-1-round-branch-basket": {
+      "src": "assets/journal/winter/01-reference/page-1/round-branch-basket.png",
+      "name": "圆提手编篮"
+    },
+    "winter-page-1-little-branch-basket": {
+      "src": "assets/journal/winter/01-reference/page-1/little-branch-basket.png",
+      "name": "小草编提篮"
+    },
+    "winter-page-1-double-handle-basket": {
+      "src": "assets/journal/winter/01-reference/page-1/double-handle-basket.png",
+      "name": "双把手藤篮"
+    },
+    "winter-page-1-checked-tote": {
+      "src": "assets/journal/winter/01-reference/page-1/checked-tote.png",
+      "name": "格纹手提篮"
+    },
+    "winter-page-1-small-brown-basket": {
+      "src": "assets/journal/winter/01-reference/page-1/small-brown-basket.png",
+      "name": "深棕迷你提篮"
+    },
+    "winter-page-1-tall-net-bag": {
+      "src": "assets/journal/winter/01-reference/page-1/tall-net-bag.png",
+      "name": "细长网兜"
+    },
+    "winter-page-1-hanging-cord-light": {
+      "src": "assets/journal/winter/01-reference/page-1/hanging-cord-light.png",
+      "name": "长绳小吊灯"
+    },
+    "winter-page-1-wall-panel": {
+      "src": "assets/journal/winter/01-reference/page-1/wall-panel.png",
+      "name": "方形壁挂面板"
+    },
+    "winter-page-1-oval-loop-frame": {
+      "src": "assets/journal/winter/01-reference/page-1/oval-loop-frame.png",
+      "name": "椭圆珠边画框"
+    },
+    "winter-page-1-cafe-hanging-sign": {
+      "src": "assets/journal/winter/01-reference/page-1/cafe-hanging-sign.png",
+      "name": "咖啡店布艺小招牌"
+    },
+    "winter-page-1-desk-lamp-and-papers": {
+      "src": "assets/journal/winter/01-reference/page-1/desk-lamp-and-papers.png",
+      "name": "小台灯和叠放的书"
+    },
+    "winter-page-1-blue-coat-figure": {
+      "src": "assets/journal/winter/01-reference/page-1/blue-coat-figure.png",
+      "name": "蓝灰大衣人物"
+    },
+    "winter-page-1-hand-drawn-photo-frame": {
+      "src": "assets/journal/winter/01-reference/page-1/hand-drawn-photo-frame.png",
+      "name": "手绘空心照片框"
+    },
+    "winter-page-1-tea-and-toast-tray": {
+      "src": "assets/journal/winter/01-reference/page-1/tea-and-toast-tray.png",
+      "name": "花边托盘上的热茶"
+    },
+    "winter-page-1-little-illustrated-card": {
+      "src": "assets/journal/winter/01-reference/page-1/little-illustrated-card.png",
+      "name": "小插画卡片"
+    },
+    "winter-page-1-folded-notes": {
+      "src": "assets/journal/winter/01-reference/page-1/folded-notes.png",
+      "name": "叠好的一摞纸张"
+    },
+    "winter-page-1-basket-of-eggs": {
+      "src": "assets/journal/winter/01-reference/page-1/basket-of-eggs.png",
+      "name": "编篮里的鸡蛋"
+    },
+    "winter-page-1-beverage-cart": {
+      "src": "assets/journal/winter/01-reference/page-1/beverage-cart.png",
+      "name": "手推饮品柜"
+    },
+    "winter-page-1-potted-tree-on-stand": {
+      "src": "assets/journal/winter/01-reference/page-1/potted-tree-on-stand.png",
+      "name": "花架上的盆栽树"
+    },
+    "winter-page-2-pink-ribbon": {
+      "src": "assets/journal/winter/01-reference/page-2/pink-ribbon.png",
+      "name": "粉色布蝴蝶结"
+    },
+    "winter-page-2-star-cookie-bag": {
+      "src": "assets/journal/winter/01-reference/page-2/star-cookie-bag.png",
+      "name": "星星饼干包装"
+    },
+    "winter-page-2-spruce-tote": {
+      "src": "assets/journal/winter/01-reference/page-2/spruce-tote.png",
+      "name": "松枝帆布包"
+    },
+    "winter-page-2-spruce-gift-box": {
+      "src": "assets/journal/winter/01-reference/page-2/spruce-gift-box.png",
+      "name": "松枝牛皮纸礼盒"
+    },
+    "winter-page-2-small-bell": {
+      "src": "assets/journal/winter/01-reference/page-2/small-bell.png",
+      "name": "棕金小铃铛"
+    },
+    "winter-page-2-striped-glass": {
+      "src": "assets/journal/winter/01-reference/page-2/striped-glass.png",
+      "name": "条纹玻璃杯"
+    },
+    "winter-page-2-winter-lantern-figure": {
+      "src": "assets/journal/winter/01-reference/page-2/winter-lantern-figure.png",
+      "name": "提灯穿红衣的人物"
+    },
+    "winter-page-2-winter-knitwear-stack": {
+      "src": "assets/journal/winter/01-reference/page-2/winter-knitwear-stack.png",
+      "name": "一摞冬日针织衣物"
+    },
+    "winter-page-2-merry-christmas-lettering": {
+      "src": "assets/journal/winter/01-reference/page-2/merry-christmas-lettering.png",
+      "name": "Merry Christmas 手写标题"
+    },
+    "winter-page-2-tied-dinner-set": {
+      "src": "assets/journal/winter/01-reference/page-2/tied-dinner-set.png",
+      "name": "系带餐具礼物"
+    },
+    "winter-page-2-knit-sock-garland": {
+      "src": "assets/journal/winter/01-reference/page-2/knit-sock-garland.png",
+      "name": "针织袜子挂绳"
+    },
+    "winter-page-2-holly-leaf": {
+      "src": "assets/journal/winter/01-reference/page-2/holly-leaf.png",
+      "name": "冬青叶与红果"
+    },
+    "winter-page-2-evergreen-mitten": {
+      "src": "assets/journal/winter/01-reference/page-2/evergreen-mitten.png",
+      "name": "插着松枝的手套"
+    },
+    "winter-page-2-small-sprig": {
+      "src": "assets/journal/winter/01-reference/page-2/small-sprig.png",
+      "name": "袖珍冬叶枝"
+    },
+    "winter-page-2-little-drum": {
+      "src": "assets/journal/winter/01-reference/page-2/little-drum.png",
+      "name": "彩绘复古小鼓"
+    },
+    "winter-page-2-red-enamel-mug": {
+      "src": "assets/journal/winter/01-reference/page-2/red-enamel-mug.png",
+      "name": "红色搪瓷杯"
+    },
+    "winter-page-2-winter-wayfinding-sign": {
+      "src": "assets/journal/winter/01-reference/page-2/winter-wayfinding-sign.png",
+      "name": "松枝下的冬日路牌"
+    },
+    "winter-page-2-blue-sealed-envelope": {
+      "src": "assets/journal/winter/01-reference/page-2/blue-sealed-envelope.png",
+      "name": "蓝色封蜡信封"
+    },
+    "winter-page-2-winter-bicycle": {
+      "src": "assets/journal/winter/01-reference/page-2/winter-bicycle.png",
+      "name": "载着松枝和灯的红自行车"
+    },
+    "winter-01-cafe-coffee-grinder": {
+      "src": "assets/journal/winter/02-original/01-cafe/coffee-grinder.png",
+      "name": "古董手摇磨豆机"
+    },
+    "winter-01-cafe-cafe-au-lait": {
+      "src": "assets/journal/winter/02-original/01-cafe/cafe-au-lait.png",
+      "name": "棱面欧蕾玻璃杯"
+    },
+    "winter-01-cafe-checked-coffee-dripper": {
+      "src": "assets/journal/winter/02-original/01-cafe/checked-coffee-dripper.png",
+      "name": "蓝格手冲滤杯"
+    },
+    "winter-01-cafe-cinnamon-bun": {
+      "src": "assets/journal/winter/02-original/01-cafe/cinnamon-bun.png",
+      "name": "肉桂卷与花边碟"
+    },
+    "winter-01-cafe-embossed-spoon": {
+      "src": "assets/journal/winter/02-original/01-cafe/embossed-spoon.png",
+      "name": "浮雕银勺"
+    },
+    "winter-01-cafe-cloth-jam-jar": {
+      "src": "assets/journal/winter/02-original/01-cafe/cloth-jam-jar.png",
+      "name": "布盖草莓果酱"
+    },
+    "winter-01-cafe-burgundy-thermos": {
+      "src": "assets/journal/winter/02-original/01-cafe/burgundy-thermos.png",
+      "name": "酒红旧保温壶"
+    },
+    "winter-01-cafe-chamomile-teacup": {
+      "src": "assets/journal/winter/02-original/01-cafe/chamomile-teacup.png",
+      "name": "洋甘菊茶杯"
+    },
+    "winter-01-cafe-enamel-milk-jug": {
+      "src": "assets/journal/winter/02-original/01-cafe/enamel-milk-jug.png",
+      "name": "搪瓷奶壶"
+    },
+    "winter-01-cafe-buttered-toast": {
+      "src": "assets/journal/winter/02-original/01-cafe/buttered-toast.png",
+      "name": "黄油吐司"
+    },
+    "winter-01-cafe-folded-pastry-bag": {
+      "src": "assets/journal/winter/02-original/01-cafe/folded-pastry-bag.png",
+      "name": "折口点心袋"
+    },
+    "winter-01-cafe-coffee-bean-scoop": {
+      "src": "assets/journal/winter/02-original/01-cafe/coffee-bean-scoop.png",
+      "name": "木柄咖啡豆勺"
+    },
+    "winter-01-cafe-honey-dipper-jar": {
+      "src": "assets/journal/winter/02-original/01-cafe/honey-dipper-jar.png",
+      "name": "蜂蜜罐与搅棒"
+    },
+    "winter-01-cafe-moka-pot": {
+      "src": "assets/journal/winter/02-original/01-cafe/moka-pot.png",
+      "name": "小摩卡壶"
+    },
+    "winter-01-cafe-botanical-tea-tin": {
+      "src": "assets/journal/winter/02-original/01-cafe/botanical-tea-tin.png",
+      "name": "植物纹茶叶罐"
+    },
+    "winter-01-cafe-oval-biscuits": {
+      "src": "assets/journal/winter/02-original/01-cafe/oval-biscuits.png",
+      "name": "两片椭圆饼干"
+    },
+    "winter-02-wardrobe-blue-cable-knit": {
+      "src": "assets/journal/winter/02-original/02-wardrobe/blue-cable-knit.png",
+      "name": "雾蓝麻花毛衣"
+    },
+    "winter-02-wardrobe-rust-balaclava": {
+      "src": "assets/journal/winter/02-original/02-wardrobe/rust-balaclava.png",
+      "name": "肉桂色针织帽"
+    },
+    "winter-02-wardrobe-plaid-scarf": {
+      "src": "assets/journal/winter/02-original/02-wardrobe/plaid-scarf.png",
+      "name": "苔绿格纹围巾"
+    },
+    "winter-02-wardrobe-tied-wool-mittens": {
+      "src": "assets/journal/winter/02-original/02-wardrobe/tied-wool-mittens.png",
+      "name": "系带毛线手套"
+    },
+    "winter-02-wardrobe-corduroy-coat": {
+      "src": "assets/journal/winter/02-original/02-wardrobe/corduroy-coat.png",
+      "name": "灯芯绒挂衣"
+    },
+    "winter-02-wardrobe-red-winter-clogs": {
+      "src": "assets/journal/winter/02-original/02-wardrobe/red-winter-clogs.png",
+      "name": "砖红冬鞋"
+    },
+    "winter-02-wardrobe-ribbed-socks": {
+      "src": "assets/journal/winter/02-original/02-wardrobe/ribbed-socks.png",
+      "name": "两只罗纹袜"
+    },
+    "winter-02-wardrobe-pink-quilted-bonnet": {
+      "src": "assets/journal/winter/02-original/02-wardrobe/pink-quilted-bonnet.png",
+      "name": "浅粉绗缝帽"
+    },
+    "winter-02-wardrobe-leather-satchel": {
+      "src": "assets/journal/winter/02-original/02-wardrobe/leather-satchel.png",
+      "name": "焦糖色皮挎包"
+    },
+    "winter-02-wardrobe-tweed-beret": {
+      "src": "assets/journal/winter/02-original/02-wardrobe/tweed-beret.png",
+      "name": "粗花呢贝雷帽"
+    },
+    "winter-02-wardrobe-moss-hiking-boots": {
+      "src": "assets/journal/winter/02-original/02-wardrobe/moss-hiking-boots.png",
+      "name": "苔绿系带靴"
+    },
+    "winter-02-wardrobe-indigo-wool-coat": {
+      "src": "assets/journal/winter/02-original/02-wardrobe/indigo-wool-coat.png",
+      "name": "靛蓝羊毛外套"
+    },
+    "winter-02-wardrobe-knitted-vest": {
+      "src": "assets/journal/winter/02-original/02-wardrobe/knitted-vest.png",
+      "name": "提花针织背心"
+    },
+    "winter-02-wardrobe-wire-eyeglasses": {
+      "src": "assets/journal/winter/02-original/02-wardrobe/wire-eyeglasses.png",
+      "name": "细框眼镜"
+    },
+    "winter-02-wardrobe-rolled-wool-blanket": {
+      "src": "assets/journal/winter/02-original/02-wardrobe/rolled-wool-blanket.png",
+      "name": "皮带卷毯"
+    },
+    "winter-02-wardrobe-folded-umbrella": {
+      "src": "assets/journal/winter/02-original/02-wardrobe/folded-umbrella.png",
+      "name": "花纹折叠伞"
+    },
+    "winter-03-winter-spruce-swag": {
+      "src": "assets/journal/winter/02-original/03-winter/spruce-swag.png",
+      "name": "松枝拱形挂饰"
+    },
+    "winter-03-winter-tied-postcard": {
+      "src": "assets/journal/winter/02-original/03-winter/tied-postcard.png",
+      "name": "棉绳邮笺"
+    },
+    "winter-03-winter-brass-sleigh-bell": {
+      "src": "assets/journal/winter/02-original/03-winter/brass-sleigh-bell.png",
+      "name": "系红带的黄铜铃"
+    },
+    "winter-03-winter-taper-candle-pair": {
+      "src": "assets/journal/winter/02-original/03-winter/taper-candle-pair.png",
+      "name": "两根蜂蜡蜡烛"
+    },
+    "winter-03-winter-gingham-kraft-parcel": {
+      "src": "assets/journal/winter/02-original/03-winter/gingham-kraft-parcel.png",
+      "name": "格纹带牛皮纸包裹"
+    },
+    "winter-03-winter-gingerbread-house": {
+      "src": "assets/journal/winter/02-original/03-winter/gingerbread-house.png",
+      "name": "姜饼小屋"
+    },
+    "winter-03-winter-dried-orange-garland": {
+      "src": "assets/journal/winter/02-original/03-winter/dried-orange-garland.png",
+      "name": "橙片挂绳"
+    },
+    "winter-03-winter-spruce-knit-stocking": {
+      "src": "assets/journal/winter/02-original/03-winter/spruce-knit-stocking.png",
+      "name": "松枝针织袜"
+    },
+    "winter-03-winter-diamond-hand-drum": {
+      "src": "assets/journal/winter/02-original/03-winter/diamond-hand-drum.png",
+      "name": "菱形花纹手鼓"
+    },
+    "winter-03-winter-winter-berry-twig": {
+      "src": "assets/journal/winter/02-original/03-winter/winter-berry-twig.png",
+      "name": "冬日红果枝"
+    },
+    "winter-03-winter-folded-paper-star": {
+      "src": "assets/journal/winter/02-original/03-winter/folded-paper-star.png",
+      "name": "折纸星挂件"
+    },
+    "winter-03-winter-red-paper-lantern": {
+      "src": "assets/journal/winter/02-original/03-winter/red-paper-lantern.png",
+      "name": "红纸提灯"
+    },
+    "winter-03-winter-pinecone-cluster": {
+      "src": "assets/journal/winter/02-original/03-winter/pinecone-cluster.png",
+      "name": "系绳松果"
+    },
+    "winter-03-winter-wax-sealed-envelope": {
+      "src": "assets/journal/winter/02-original/03-winter/wax-sealed-envelope.png",
+      "name": "深蓝封蜡信封"
+    },
+    "winter-03-winter-spruce-sled": {
+      "src": "assets/journal/winter/02-original/03-winter/spruce-sled.png",
+      "name": "带松枝的小雪橇"
+    },
+    "winter-03-winter-paper-snowflake": {
+      "src": "assets/journal/winter/02-original/03-winter/paper-snowflake.png",
+      "name": "镂空纸雪花"
+    },
+    "winter-04-home-glass-wall-sconce": {
+      "src": "assets/journal/winter/02-original/04-home/glass-wall-sconce.png",
+      "name": "古董玻璃壁灯"
+    },
+    "winter-04-home-red-thread-spool": {
+      "src": "assets/journal/winter/02-original/04-home/red-thread-spool.png",
+      "name": "红线轴"
+    },
+    "winter-04-home-green-kitchen-scale": {
+      "src": "assets/journal/winter/02-original/04-home/green-kitchen-scale.png",
+      "name": "浅绿指针厨房秤"
+    },
+    "winter-04-home-woven-seat-stool": {
+      "src": "assets/journal/winter/02-original/04-home/woven-seat-stool.png",
+      "name": "藤面矮凳"
+    },
+    "winter-04-home-tulip-table-lamp": {
+      "src": "assets/journal/winter/02-original/04-home/tulip-table-lamp.png",
+      "name": "郁金香形台灯"
+    },
+    "winter-04-home-wicker-picnic-hamper": {
+      "src": "assets/journal/winter/02-original/04-home/wicker-picnic-hamper.png",
+      "name": "带提手野餐篮"
+    },
+    "winter-04-home-magazine-stack": {
+      "src": "assets/journal/winter/02-original/04-home/magazine-stack.png",
+      "name": "旧杂志一摞"
+    },
+    "winter-04-home-enamel-wash-basin": {
+      "src": "assets/journal/winter/02-original/04-home/enamel-wash-basin.png",
+      "name": "搪瓷盆与格纹布"
+    },
+    "winter-04-home-potted-oxalis": {
+      "src": "assets/journal/winter/02-original/04-home/potted-oxalis.png",
+      "name": "陶盆酢浆草"
+    },
+    "winter-04-home-oak-tea-cabinet": {
+      "src": "assets/journal/winter/02-original/04-home/oak-tea-cabinet.png",
+      "name": "橡木双抽茶柜"
+    },
+    "winter-04-home-vintage-sewing-machine": {
+      "src": "assets/journal/winter/02-original/04-home/vintage-sewing-machine.png",
+      "name": "老式缝纫机"
+    },
+    "winter-04-home-oval-rattan-mirror": {
+      "src": "assets/journal/winter/02-original/04-home/oval-rattan-mirror.png",
+      "name": "藤编椭圆镜"
+    },
+    "winter-04-home-hearth-bellows": {
+      "src": "assets/journal/winter/02-original/04-home/hearth-bellows.png",
+      "name": "壁炉鼓风囊"
+    },
+    "winter-04-home-wooden-peg-rail": {
+      "src": "assets/journal/winter/02-original/04-home/wooden-peg-rail.png",
+      "name": "木挂杆与挂布"
+    },
+    "winter-04-home-percolator-tray": {
+      "src": "assets/journal/winter/02-original/04-home/percolator-tray.png",
+      "name": "托盘上的渗滤壶"
+    },
+    "winter-04-home-florist-twig-bucket": {
+      "src": "assets/journal/winter/02-original/04-home/florist-twig-bucket.png",
+      "name": "花桶与枯枝"
+    },
+    "winter-05-outdoors-sage-city-bicycle": {
+      "src": "assets/journal/winter/02-original/05-outdoors/sage-city-bicycle.png",
+      "name": "鼠尾草绿自行车"
+    },
+    "winter-05-outdoors-slate-blue-tram": {
+      "src": "assets/journal/winter/02-original/05-outdoors/slate-blue-tram.png",
+      "name": "蓝灰有轨电车"
+    },
+    "winter-05-outdoors-stone-steps-with-leaves": {
+      "src": "assets/journal/winter/02-original/05-outdoors/stone-steps-with-leaves.png",
+      "name": "落叶石阶"
+    },
+    "winter-05-outdoors-red-enamel-mailbox": {
+      "src": "assets/journal/winter/02-original/05-outdoors/red-enamel-mailbox.png",
+      "name": "红色搪瓷邮筒"
+    },
+    "winter-05-outdoors-old-street-lantern": {
+      "src": "assets/journal/winter/02-original/05-outdoors/old-street-lantern.png",
+      "name": "老街路灯"
+    },
+    "winter-05-outdoors-snowy-wooden-bench": {
+      "src": "assets/journal/winter/02-original/05-outdoors/snowy-wooden-bench.png",
+      "name": "积雪木长椅"
+    },
+    "winter-05-outdoors-market-bag-baguettes": {
+      "src": "assets/journal/winter/02-original/05-outdoors/market-bag-baguettes.png",
+      "name": "装着法棍的帆布袋"
+    },
+    "winter-05-outdoors-pear-market-crate": {
+      "src": "assets/journal/winter/02-original/05-outdoors/pear-market-crate.png",
+      "name": "棚下装梨的木箱"
+    },
+    "winter-05-outdoors-brown-walking-shoes": {
+      "src": "assets/journal/winter/02-original/05-outdoors/brown-walking-shoes.png",
+      "name": "棕色步行鞋"
+    },
+    "winter-05-outdoors-open-wet-umbrella": {
+      "src": "assets/journal/winter/02-original/05-outdoors/open-wet-umbrella.png",
+      "name": "撑开的雨伞"
+    },
+    "winter-05-outdoors-greengrocer-handcart": {
+      "src": "assets/journal/winter/02-original/05-outdoors/greengrocer-handcart.png",
+      "name": "装卷心菜的小手推车"
+    },
+    "winter-05-outdoors-scarf-wrapped-cup": {
+      "src": "assets/journal/winter/02-original/05-outdoors/scarf-wrapped-cup.png",
+      "name": "裹围巾纸杯"
+    },
+    "winter-05-outdoors-cafe-window": {
+      "src": "assets/journal/winter/02-original/05-outdoors/cafe-window.png",
+      "name": "带短帘的咖啡店窗"
+    },
+    "winter-05-outdoors-ceramic-address-plate": {
+      "src": "assets/journal/winter/02-original/05-outdoors/ceramic-address-plate.png",
+      "name": "蓝白空白门牌"
+    },
+    "winter-05-outdoors-winter-seed-head": {
+      "src": "assets/journal/winter/02-original/05-outdoors/winter-seed-head.png",
+      "name": "冬日枯籽穗"
+    },
+    "winter-05-outdoors-small-wooden-rowboat": {
+      "src": "assets/journal/winter/02-original/05-outdoors/small-wooden-rowboat.png",
+      "name": "带藤座的划艇"
+    },
+    "winter-06-stationery-oatmeal-masking-tape": {
+      "src": "assets/journal/winter/02-original/06-stationery/oatmeal-masking-tape.png",
+      "name": "燕麦色撕口纸胶带"
+    },
+    "winter-06-stationery-double-photo-frame": {
+      "src": "assets/journal/winter/02-original/06-stationery/double-photo-frame.png",
+      "name": "手绘双联照片框"
+    },
+    "winter-06-stationery-oval-scalloped-frame": {
+      "src": "assets/journal/winter/02-original/06-stationery/oval-scalloped-frame.png",
+      "name": "波浪边椭圆框"
+    },
+    "winter-06-stationery-blank-perforated-ticket": {
+      "src": "assets/journal/winter/02-original/06-stationery/blank-perforated-ticket.png",
+      "name": "空白齿孔票根"
+    },
+    "winter-06-stationery-dusty-blue-pushpin": {
+      "src": "assets/journal/winter/02-original/06-stationery/dusty-blue-pushpin.png",
+      "name": "雾蓝图钉"
+    },
+    "winter-06-stationery-spiral-paperclip": {
+      "src": "assets/journal/winter/02-original/06-stationery/spiral-paperclip.png",
+      "name": "螺旋回形针"
+    },
+    "winter-06-stationery-silver-postcard-clip": {
+      "src": "assets/journal/winter/02-original/06-stationery/silver-postcard-clip.png",
+      "name": "银色便笺夹"
+    },
+    "winter-06-stationery-mustard-striped-tab": {
+      "src": "assets/journal/winter/02-original/06-stationery/mustard-striped-tab.png",
+      "name": "芥末色条纹页签"
+    },
+    "winter-06-stationery-red-cotton-bow": {
+      "src": "assets/journal/winter/02-original/06-stationery/red-cotton-bow.png",
+      "name": "红棉带长尾蝴蝶结"
+    },
+    "winter-06-stationery-deckled-label": {
+      "src": "assets/journal/winter/02-original/06-stationery/deckled-label.png",
+      "name": "毛边空白标签"
+    },
+    "winter-06-stationery-leaf-wax-seal": {
+      "src": "assets/journal/winter/02-original/06-stationery/leaf-wax-seal.png",
+      "name": "叶纹火漆印"
+    },
+    "winter-06-stationery-folded-ruled-slip": {
+      "src": "assets/journal/winter/02-original/06-stationery/folded-ruled-slip.png",
+      "name": "折角横线便笺"
+    },
+    "winter-06-stationery-penciled-curved-arrow": {
+      "src": "assets/journal/winter/02-original/06-stationery/penciled-curved-arrow.png",
+      "name": "手绘弯箭头"
+    },
+    "winter-06-stationery-graphite-sparkles": {
+      "src": "assets/journal/winter/02-original/06-stationery/graphite-sparkles.png",
+      "name": "铅笔小星芒"
+    },
+    "winter-06-stationery-pencil-wavy-underline": {
+      "src": "assets/journal/winter/02-original/06-stationery/pencil-wavy-underline.png",
+      "name": "铅笔波浪线"
+    },
+    "winter-06-stationery-wine-sketch-ellipse": {
+      "src": "assets/journal/winter/02-original/06-stationery/wine-sketch-ellipse.png",
+      "name": "酒红手绘圈线"
+    },
+    "winter-07-little_stories-woman-paper-bag": {
+      "src": "assets/journal/winter/02-original/07-little_stories/woman-paper-bag.png",
+      "name": "抱纸包花束的长外套人物"
+    },
+    "winter-07-little_stories-calico-cat-and-thread": {
+      "src": "assets/journal/winter/02-original/07-little_stories/calico-cat-and-thread.png",
+      "name": "拨线的三花猫"
+    },
+    "winter-07-little_stories-child-with-gifts": {
+      "src": "assets/journal/winter/02-original/07-little_stories/child-with-gifts.png",
+      "name": "抱礼盒的冬装小孩"
+    },
+    "winter-07-little_stories-sleeping-tabby": {
+      "src": "assets/journal/winter/02-original/07-little_stories/sleeping-tabby.png",
+      "name": "在针织垫上睡觉的虎斑猫"
+    },
+    "winter-07-little_stories-reader-on-bench": {
+      "src": "assets/journal/winter/02-original/07-little_stories/reader-on-bench.png",
+      "name": "坐在长椅上读报的人"
+    },
+    "winter-07-little_stories-sparrow-on-berry-branch": {
+      "src": "assets/journal/winter/02-original/07-little_stories/sparrow-on-berry-branch.png",
+      "name": "红果枝上的麻雀"
+    },
+    "winter-07-little_stories-woman-watering-plant": {
+      "src": "assets/journal/winter/02-original/07-little_stories/woman-watering-plant.png",
+      "name": "给盆栽浇水的人物"
+    },
+    "winter-07-little_stories-sleeping-dog-sweater": {
+      "src": "assets/journal/winter/02-original/07-little_stories/sleeping-dog-sweater.png",
+      "name": "毛衣下睡着的小狗"
+    },
+    "winter-07-little_stories-person-with-red-umbrella": {
+      "src": "assets/journal/winter/02-original/07-little_stories/person-with-red-umbrella.png",
+      "name": "撑酒红伞的背影"
+    },
+    "winter-07-little_stories-mice-with-walnut": {
+      "src": "assets/journal/winter/02-original/07-little_stories/mice-with-walnut.png",
+      "name": "搬核桃的小田鼠"
+    },
+    "winter-07-little_stories-florist-with-stems": {
+      "src": "assets/journal/winter/02-original/07-little_stories/florist-with-stems.png",
+      "name": "抱一束花茎的花匠"
+    },
+    "winter-07-little_stories-swallow-on-bowl": {
+      "src": "assets/journal/winter/02-original/07-little_stories/swallow-on-bowl.png",
+      "name": "瓷碗边上的燕子"
+    },
+    "winter-07-little_stories-snowy-scarf-dog": {
+      "src": "assets/journal/winter/02-original/07-little_stories/snowy-scarf-dog.png",
+      "name": "戴蓝围巾的雪地小狗"
+    },
+    "winter-07-little_stories-cardigan-and-kettle": {
+      "src": "assets/journal/winter/02-original/07-little_stories/cardigan-and-kettle.png",
+      "name": "炉边煮水的人物"
+    },
+    "winter-07-little_stories-squirrel-with-hazelnut": {
+      "src": "assets/journal/winter/02-original/07-little_stories/squirrel-with-hazelnut.png",
+      "name": "抱榛子的红松鼠"
+    },
+    "winter-07-little_stories-beret-book-reader": {
+      "src": "assets/journal/winter/02-original/07-little_stories/beret-book-reader.png",
+      "name": "旧书店橱窗前的读者"
+    },
+    "winter-08-baskets_and_botanicals-gray-apple-basket": {
+      "src": "assets/journal/winter/02-original/08-baskets_and_botanicals/gray-apple-basket.png",
+      "name": "放两只苹果的灰藤篮"
+    },
+    "winter-08-baskets_and_botanicals-linen-bread-basket": {
+      "src": "assets/journal/winter/02-original/08-baskets_and_botanicals/linen-bread-basket.png",
+      "name": "亚麻衬布面包篮"
+    },
+    "winter-08-baskets_and_botanicals-round-rush-basket": {
+      "src": "assets/journal/winter/02-original/08-baskets_and_botanicals/round-rush-basket.png",
+      "name": "拱把圆编篮"
+    },
+    "winter-08-baskets_and_botanicals-plaid-canvas-tote": {
+      "src": "assets/journal/winter/02-original/08-baskets_and_botanicals/plaid-canvas-tote.png",
+      "name": "格纹帆布手提包"
+    },
+    "winter-08-baskets_and_botanicals-pumpkin-seed-tin": {
+      "src": "assets/journal/winter/02-original/08-baskets_and_botanicals/pumpkin-seed-tin.png",
+      "name": "装南瓜籽的小铁罐"
+    },
+    "winter-08-baskets_and_botanicals-gardener-shears": {
+      "src": "assets/journal/winter/02-original/08-baskets_and_botanicals/gardener-shears.png",
+      "name": "手持园艺剪"
+    },
+    "winter-08-baskets_and_botanicals-dried-hydrangea": {
+      "src": "assets/journal/winter/02-original/08-baskets_and_botanicals/dried-hydrangea.png",
+      "name": "干绣球花枝"
+    },
+    "winter-08-baskets_and_botanicals-little-fern": {
+      "src": "assets/journal/winter/02-original/08-baskets_and_botanicals/little-fern.png",
+      "name": "细叶蕨枝"
+    },
+    "winter-08-baskets_and_botanicals-pinecone-basket": {
+      "src": "assets/journal/winter/02-original/08-baskets_and_botanicals/pinecone-basket.png",
+      "name": "松果编篮"
+    },
+    "winter-08-baskets_and_botanicals-rosehip-vase": {
+      "src": "assets/journal/winter/02-original/08-baskets_and_botanicals/rosehip-vase.png",
+      "name": "红蔷薇果小花瓶"
+    },
+    "winter-08-baskets_and_botanicals-hanging-ivy-basket": {
+      "src": "assets/journal/winter/02-original/08-baskets_and_botanicals/hanging-ivy-basket.png",
+      "name": "垂藤吊篮"
+    },
+    "winter-08-baskets_and_botanicals-mandarin-basket": {
+      "src": "assets/journal/winter/02-original/08-baskets_and_botanicals/mandarin-basket.png",
+      "name": "装橘子的圆篮"
+    },
+    "winter-08-baskets_and_botanicals-dried-pod-bundle": {
+      "src": "assets/journal/winter/02-original/08-baskets_and_botanicals/dried-pod-bundle.png",
+      "name": "束起的干豆荚"
+    },
+    "winter-08-baskets_and_botanicals-silver-sage-sprig": {
+      "src": "assets/journal/winter/02-original/08-baskets_and_botanicals/silver-sage-sprig.png",
+      "name": "银灰鼠尾草枝"
+    },
+    "winter-08-baskets_and_botanicals-rowan-berry-branch": {
+      "src": "assets/journal/winter/02-original/08-baskets_and_botanicals/rowan-berry-branch.png",
+      "name": "花楸红果枝"
+    },
+    "winter-08-baskets_and_botanicals-tied-fir-bundle": {
+      "src": "assets/journal/winter/02-original/08-baskets_and_botanicals/tied-fir-bundle.png",
+      "name": "系环冷杉枝束"
     }
   },
   "assets": {
@@ -1841,7 +2537,8 @@
         "botany-travel",
         "floral-diary",
         "spring-diary",
-        "windows-2003"
+        "windows-2003",
+        "blank-paper"
       ],
       "styles": [
         "复古手绘",
@@ -11796,6 +12493,3010 @@
       "templates": [],
       "collection": "本批精选",
       "quality": "A"
+    },
+    "winter-page-1-paper-tape": {
+      "id": "winter-page-1-paper-tape",
+      "name": "手绘纸胶带",
+      "category": "tape",
+      "type": "sticker",
+      "w": 174,
+      "h": 62,
+      "styles": [
+        "冬日手绘",
+        "原图拆分 · 01"
+      ],
+      "props": {
+        "asset": "winter-page-1-paper-tape"
+      },
+      "templates": [],
+      "collection": "冬日手绘",
+      "credit": "@松林团长"
+    },
+    "winter-page-1-hanging-tag": {
+      "id": "winter-page-1-hanging-tag",
+      "name": "旧纸吊签",
+      "category": "notes",
+      "type": "sticker",
+      "w": 109,
+      "h": 228,
+      "styles": [
+        "冬日手绘",
+        "原图拆分 · 01"
+      ],
+      "props": {
+        "asset": "winter-page-1-hanging-tag"
+      },
+      "templates": [],
+      "collection": "冬日手绘",
+      "credit": "@松林团长"
+    },
+    "winter-page-1-wine-glass": {
+      "id": "winter-page-1-wine-glass",
+      "name": "红酒杯",
+      "category": "illustration",
+      "type": "sticker",
+      "w": 64,
+      "h": 126,
+      "styles": [
+        "冬日手绘",
+        "原图拆分 · 01"
+      ],
+      "props": {
+        "asset": "winter-page-1-wine-glass"
+      },
+      "templates": [],
+      "collection": "冬日手绘",
+      "credit": "@松林团长"
+    },
+    "winter-page-1-winter-mugs": {
+      "id": "winter-page-1-winter-mugs",
+      "name": "两杯冬日热饮",
+      "category": "illustration",
+      "type": "sticker",
+      "w": 147,
+      "h": 96,
+      "styles": [
+        "冬日手绘",
+        "原图拆分 · 01"
+      ],
+      "props": {
+        "asset": "winter-page-1-winter-mugs"
+      },
+      "templates": [],
+      "collection": "冬日手绘",
+      "credit": "@松林团长"
+    },
+    "winter-page-1-december-lettering": {
+      "id": "winter-page-1-december-lettering",
+      "name": "December 手写标题",
+      "category": "notes",
+      "type": "sticker",
+      "w": 326,
+      "h": 85,
+      "styles": [
+        "冬日手绘",
+        "原图拆分 · 01"
+      ],
+      "props": {
+        "asset": "winter-page-1-december-lettering"
+      },
+      "templates": [],
+      "collection": "冬日手绘",
+      "credit": "@松林团长"
+    },
+    "winter-page-1-winter-blessings-lettering": {
+      "id": "winter-page-1-winter-blessings-lettering",
+      "name": "Winter Blessings 手写标题",
+      "category": "notes",
+      "type": "sticker",
+      "w": 195,
+      "h": 45,
+      "styles": [
+        "冬日手绘",
+        "原图拆分 · 01"
+      ],
+      "props": {
+        "asset": "winter-page-1-winter-blessings-lettering"
+      },
+      "templates": [],
+      "collection": "冬日手绘",
+      "credit": "@松林团长"
+    },
+    "winter-page-1-blue-ceiling-lamp": {
+      "id": "winter-page-1-blue-ceiling-lamp",
+      "name": "蓝灰玻璃吊灯",
+      "category": "illustration",
+      "type": "sticker",
+      "w": 83,
+      "h": 140,
+      "styles": [
+        "冬日手绘",
+        "原图拆分 · 01"
+      ],
+      "props": {
+        "asset": "winter-page-1-blue-ceiling-lamp"
+      },
+      "templates": [],
+      "collection": "冬日手绘",
+      "credit": "@松林团长"
+    },
+    "winter-page-1-cat-on-branch": {
+      "id": "winter-page-1-cat-on-branch",
+      "name": "树枝上打盹的白猫",
+      "category": "illustration",
+      "type": "sticker",
+      "w": 594,
+      "h": 121,
+      "styles": [
+        "冬日手绘",
+        "原图拆分 · 01"
+      ],
+      "props": {
+        "asset": "winter-page-1-cat-on-branch"
+      },
+      "templates": [],
+      "collection": "冬日手绘",
+      "credit": "@松林团长"
+    },
+    "winter-page-1-round-branch-basket": {
+      "id": "winter-page-1-round-branch-basket",
+      "name": "圆提手编篮",
+      "category": "illustration",
+      "type": "sticker",
+      "w": 109,
+      "h": 88,
+      "styles": [
+        "冬日手绘",
+        "原图拆分 · 01"
+      ],
+      "props": {
+        "asset": "winter-page-1-round-branch-basket"
+      },
+      "templates": [],
+      "collection": "冬日手绘",
+      "credit": "@松林团长"
+    },
+    "winter-page-1-little-branch-basket": {
+      "id": "winter-page-1-little-branch-basket",
+      "name": "小草编提篮",
+      "category": "illustration",
+      "type": "sticker",
+      "w": 88,
+      "h": 101,
+      "styles": [
+        "冬日手绘",
+        "原图拆分 · 01"
+      ],
+      "props": {
+        "asset": "winter-page-1-little-branch-basket"
+      },
+      "templates": [],
+      "collection": "冬日手绘",
+      "credit": "@松林团长"
+    },
+    "winter-page-1-double-handle-basket": {
+      "id": "winter-page-1-double-handle-basket",
+      "name": "双把手藤篮",
+      "category": "illustration",
+      "type": "sticker",
+      "w": 88,
+      "h": 109,
+      "styles": [
+        "冬日手绘",
+        "原图拆分 · 01"
+      ],
+      "props": {
+        "asset": "winter-page-1-double-handle-basket"
+      },
+      "templates": [],
+      "collection": "冬日手绘",
+      "credit": "@松林团长"
+    },
+    "winter-page-1-checked-tote": {
+      "id": "winter-page-1-checked-tote",
+      "name": "格纹手提篮",
+      "category": "illustration",
+      "type": "sticker",
+      "w": 107,
+      "h": 121,
+      "styles": [
+        "冬日手绘",
+        "原图拆分 · 01"
+      ],
+      "props": {
+        "asset": "winter-page-1-checked-tote"
+      },
+      "templates": [],
+      "collection": "冬日手绘",
+      "credit": "@松林团长"
+    },
+    "winter-page-1-small-brown-basket": {
+      "id": "winter-page-1-small-brown-basket",
+      "name": "深棕迷你提篮",
+      "category": "illustration",
+      "type": "sticker",
+      "w": 66,
+      "h": 83,
+      "styles": [
+        "冬日手绘",
+        "原图拆分 · 01"
+      ],
+      "props": {
+        "asset": "winter-page-1-small-brown-basket"
+      },
+      "templates": [],
+      "collection": "冬日手绘",
+      "credit": "@松林团长"
+    },
+    "winter-page-1-tall-net-bag": {
+      "id": "winter-page-1-tall-net-bag",
+      "name": "细长网兜",
+      "category": "illustration",
+      "type": "sticker",
+      "w": 71,
+      "h": 112,
+      "styles": [
+        "冬日手绘",
+        "原图拆分 · 01"
+      ],
+      "props": {
+        "asset": "winter-page-1-tall-net-bag"
+      },
+      "templates": [],
+      "collection": "冬日手绘",
+      "credit": "@松林团长"
+    },
+    "winter-page-1-hanging-cord-light": {
+      "id": "winter-page-1-hanging-cord-light",
+      "name": "长绳小吊灯",
+      "category": "illustration",
+      "type": "sticker",
+      "w": 133,
+      "h": 506,
+      "styles": [
+        "冬日手绘",
+        "原图拆分 · 01"
+      ],
+      "props": {
+        "asset": "winter-page-1-hanging-cord-light"
+      },
+      "templates": [],
+      "collection": "冬日手绘",
+      "credit": "@松林团长"
+    },
+    "winter-page-1-wall-panel": {
+      "id": "winter-page-1-wall-panel",
+      "name": "方形壁挂面板",
+      "category": "illustration",
+      "type": "sticker",
+      "w": 146,
+      "h": 135,
+      "styles": [
+        "冬日手绘",
+        "原图拆分 · 01"
+      ],
+      "props": {
+        "asset": "winter-page-1-wall-panel"
+      },
+      "templates": [],
+      "collection": "冬日手绘",
+      "credit": "@松林团长"
+    },
+    "winter-page-1-oval-loop-frame": {
+      "id": "winter-page-1-oval-loop-frame",
+      "name": "椭圆珠边画框",
+      "category": "notes",
+      "type": "sticker",
+      "w": 85,
+      "h": 148,
+      "styles": [
+        "冬日手绘",
+        "原图拆分 · 01"
+      ],
+      "props": {
+        "asset": "winter-page-1-oval-loop-frame"
+      },
+      "templates": [],
+      "collection": "冬日手绘",
+      "credit": "@松林团长"
+    },
+    "winter-page-1-cafe-hanging-sign": {
+      "id": "winter-page-1-cafe-hanging-sign",
+      "name": "咖啡店布艺小招牌",
+      "category": "illustration",
+      "type": "sticker",
+      "w": 114,
+      "h": 197,
+      "styles": [
+        "冬日手绘",
+        "原图拆分 · 01"
+      ],
+      "props": {
+        "asset": "winter-page-1-cafe-hanging-sign"
+      },
+      "templates": [],
+      "collection": "冬日手绘",
+      "credit": "@松林团长"
+    },
+    "winter-page-1-desk-lamp-and-papers": {
+      "id": "winter-page-1-desk-lamp-and-papers",
+      "name": "小台灯和叠放的书",
+      "category": "illustration",
+      "type": "sticker",
+      "w": 133,
+      "h": 244,
+      "styles": [
+        "冬日手绘",
+        "原图拆分 · 01"
+      ],
+      "props": {
+        "asset": "winter-page-1-desk-lamp-and-papers"
+      },
+      "templates": [],
+      "collection": "冬日手绘",
+      "credit": "@松林团长"
+    },
+    "winter-page-1-blue-coat-figure": {
+      "id": "winter-page-1-blue-coat-figure",
+      "name": "蓝灰大衣人物",
+      "category": "illustration",
+      "type": "sticker",
+      "w": 219,
+      "h": 531,
+      "styles": [
+        "冬日手绘",
+        "原图拆分 · 01"
+      ],
+      "props": {
+        "asset": "winter-page-1-blue-coat-figure"
+      },
+      "templates": [],
+      "collection": "冬日手绘",
+      "credit": "@松林团长"
+    },
+    "winter-page-1-hand-drawn-photo-frame": {
+      "id": "winter-page-1-hand-drawn-photo-frame",
+      "name": "手绘空心照片框",
+      "category": "notes",
+      "type": "sticker",
+      "w": 240,
+      "h": 312,
+      "styles": [
+        "冬日手绘",
+        "原图拆分 · 01"
+      ],
+      "props": {
+        "asset": "winter-page-1-hand-drawn-photo-frame"
+      },
+      "templates": [],
+      "collection": "冬日手绘",
+      "credit": "@松林团长"
+    },
+    "winter-page-1-tea-and-toast-tray": {
+      "id": "winter-page-1-tea-and-toast-tray",
+      "name": "花边托盘上的热茶",
+      "category": "illustration",
+      "type": "sticker",
+      "w": 198,
+      "h": 127,
+      "styles": [
+        "冬日手绘",
+        "原图拆分 · 01"
+      ],
+      "props": {
+        "asset": "winter-page-1-tea-and-toast-tray"
+      },
+      "templates": [],
+      "collection": "冬日手绘",
+      "credit": "@松林团长"
+    },
+    "winter-page-1-little-illustrated-card": {
+      "id": "winter-page-1-little-illustrated-card",
+      "name": "小插画卡片",
+      "category": "notes",
+      "type": "sticker",
+      "w": 70,
+      "h": 78,
+      "styles": [
+        "冬日手绘",
+        "原图拆分 · 01"
+      ],
+      "props": {
+        "asset": "winter-page-1-little-illustrated-card"
+      },
+      "templates": [],
+      "collection": "冬日手绘",
+      "credit": "@松林团长"
+    },
+    "winter-page-1-folded-notes": {
+      "id": "winter-page-1-folded-notes",
+      "name": "叠好的一摞纸张",
+      "category": "notes",
+      "type": "sticker",
+      "w": 110,
+      "h": 135,
+      "styles": [
+        "冬日手绘",
+        "原图拆分 · 01"
+      ],
+      "props": {
+        "asset": "winter-page-1-folded-notes"
+      },
+      "templates": [],
+      "collection": "冬日手绘",
+      "credit": "@松林团长"
+    },
+    "winter-page-1-basket-of-eggs": {
+      "id": "winter-page-1-basket-of-eggs",
+      "name": "编篮里的鸡蛋",
+      "category": "illustration",
+      "type": "sticker",
+      "w": 135,
+      "h": 112,
+      "styles": [
+        "冬日手绘",
+        "原图拆分 · 01"
+      ],
+      "props": {
+        "asset": "winter-page-1-basket-of-eggs"
+      },
+      "templates": [],
+      "collection": "冬日手绘",
+      "credit": "@松林团长"
+    },
+    "winter-page-1-beverage-cart": {
+      "id": "winter-page-1-beverage-cart",
+      "name": "手推饮品柜",
+      "category": "illustration",
+      "type": "sticker",
+      "w": 154,
+      "h": 332,
+      "styles": [
+        "冬日手绘",
+        "原图拆分 · 01"
+      ],
+      "props": {
+        "asset": "winter-page-1-beverage-cart"
+      },
+      "templates": [],
+      "collection": "冬日手绘",
+      "credit": "@松林团长"
+    },
+    "winter-page-1-potted-tree-on-stand": {
+      "id": "winter-page-1-potted-tree-on-stand",
+      "name": "花架上的盆栽树",
+      "category": "illustration",
+      "type": "sticker",
+      "w": 169,
+      "h": 447,
+      "styles": [
+        "冬日手绘",
+        "原图拆分 · 01"
+      ],
+      "props": {
+        "asset": "winter-page-1-potted-tree-on-stand"
+      },
+      "templates": [],
+      "collection": "冬日手绘",
+      "credit": "@松林团长"
+    },
+    "winter-page-2-pink-ribbon": {
+      "id": "winter-page-2-pink-ribbon",
+      "name": "粉色布蝴蝶结",
+      "category": "illustration",
+      "type": "sticker",
+      "w": 122,
+      "h": 117,
+      "styles": [
+        "冬日手绘",
+        "原图拆分 · 02"
+      ],
+      "props": {
+        "asset": "winter-page-2-pink-ribbon"
+      },
+      "templates": [],
+      "collection": "冬日手绘",
+      "credit": "@松林团长"
+    },
+    "winter-page-2-star-cookie-bag": {
+      "id": "winter-page-2-star-cookie-bag",
+      "name": "星星饼干包装",
+      "category": "illustration",
+      "type": "sticker",
+      "w": 134,
+      "h": 142,
+      "styles": [
+        "冬日手绘",
+        "原图拆分 · 02"
+      ],
+      "props": {
+        "asset": "winter-page-2-star-cookie-bag"
+      },
+      "templates": [],
+      "collection": "冬日手绘",
+      "credit": "@松林团长"
+    },
+    "winter-page-2-spruce-tote": {
+      "id": "winter-page-2-spruce-tote",
+      "name": "松枝帆布包",
+      "category": "illustration",
+      "type": "sticker",
+      "w": 243,
+      "h": 352,
+      "styles": [
+        "冬日手绘",
+        "原图拆分 · 02"
+      ],
+      "props": {
+        "asset": "winter-page-2-spruce-tote"
+      },
+      "templates": [],
+      "collection": "冬日手绘",
+      "credit": "@松林团长"
+    },
+    "winter-page-2-spruce-gift-box": {
+      "id": "winter-page-2-spruce-gift-box",
+      "name": "松枝牛皮纸礼盒",
+      "category": "illustration",
+      "type": "sticker",
+      "w": 220,
+      "h": 193,
+      "styles": [
+        "冬日手绘",
+        "原图拆分 · 02"
+      ],
+      "props": {
+        "asset": "winter-page-2-spruce-gift-box"
+      },
+      "templates": [],
+      "collection": "冬日手绘",
+      "credit": "@松林团长"
+    },
+    "winter-page-2-small-bell": {
+      "id": "winter-page-2-small-bell",
+      "name": "棕金小铃铛",
+      "category": "illustration",
+      "type": "sticker",
+      "w": 55,
+      "h": 64,
+      "styles": [
+        "冬日手绘",
+        "原图拆分 · 02"
+      ],
+      "props": {
+        "asset": "winter-page-2-small-bell"
+      },
+      "templates": [],
+      "collection": "冬日手绘",
+      "credit": "@松林团长"
+    },
+    "winter-page-2-striped-glass": {
+      "id": "winter-page-2-striped-glass",
+      "name": "条纹玻璃杯",
+      "category": "illustration",
+      "type": "sticker",
+      "w": 57,
+      "h": 69,
+      "styles": [
+        "冬日手绘",
+        "原图拆分 · 02"
+      ],
+      "props": {
+        "asset": "winter-page-2-striped-glass"
+      },
+      "templates": [],
+      "collection": "冬日手绘",
+      "credit": "@松林团长"
+    },
+    "winter-page-2-winter-lantern-figure": {
+      "id": "winter-page-2-winter-lantern-figure",
+      "name": "提灯穿红衣的人物",
+      "category": "illustration",
+      "type": "sticker",
+      "w": 304,
+      "h": 401,
+      "styles": [
+        "冬日手绘",
+        "原图拆分 · 02"
+      ],
+      "props": {
+        "asset": "winter-page-2-winter-lantern-figure"
+      },
+      "templates": [],
+      "collection": "冬日手绘",
+      "credit": "@松林团长"
+    },
+    "winter-page-2-winter-knitwear-stack": {
+      "id": "winter-page-2-winter-knitwear-stack",
+      "name": "一摞冬日针织衣物",
+      "category": "illustration",
+      "type": "sticker",
+      "w": 264,
+      "h": 288,
+      "styles": [
+        "冬日手绘",
+        "原图拆分 · 02"
+      ],
+      "props": {
+        "asset": "winter-page-2-winter-knitwear-stack"
+      },
+      "templates": [],
+      "collection": "冬日手绘",
+      "credit": "@松林团长"
+    },
+    "winter-page-2-merry-christmas-lettering": {
+      "id": "winter-page-2-merry-christmas-lettering",
+      "name": "Merry Christmas 手写标题",
+      "category": "notes",
+      "type": "sticker",
+      "w": 250,
+      "h": 125,
+      "styles": [
+        "冬日手绘",
+        "原图拆分 · 02"
+      ],
+      "props": {
+        "asset": "winter-page-2-merry-christmas-lettering"
+      },
+      "templates": [],
+      "collection": "冬日手绘",
+      "credit": "@松林团长"
+    },
+    "winter-page-2-tied-dinner-set": {
+      "id": "winter-page-2-tied-dinner-set",
+      "name": "系带餐具礼物",
+      "category": "illustration",
+      "type": "sticker",
+      "w": 166,
+      "h": 199,
+      "styles": [
+        "冬日手绘",
+        "原图拆分 · 02"
+      ],
+      "props": {
+        "asset": "winter-page-2-tied-dinner-set"
+      },
+      "templates": [],
+      "collection": "冬日手绘",
+      "credit": "@松林团长"
+    },
+    "winter-page-2-knit-sock-garland": {
+      "id": "winter-page-2-knit-sock-garland",
+      "name": "针织袜子挂绳",
+      "category": "illustration",
+      "type": "sticker",
+      "w": 350,
+      "h": 200,
+      "styles": [
+        "冬日手绘",
+        "原图拆分 · 02"
+      ],
+      "props": {
+        "asset": "winter-page-2-knit-sock-garland"
+      },
+      "templates": [],
+      "collection": "冬日手绘",
+      "credit": "@松林团长"
+    },
+    "winter-page-2-holly-leaf": {
+      "id": "winter-page-2-holly-leaf",
+      "name": "冬青叶与红果",
+      "category": "illustration",
+      "type": "sticker",
+      "w": 61,
+      "h": 76,
+      "styles": [
+        "冬日手绘",
+        "原图拆分 · 02"
+      ],
+      "props": {
+        "asset": "winter-page-2-holly-leaf"
+      },
+      "templates": [],
+      "collection": "冬日手绘",
+      "credit": "@松林团长"
+    },
+    "winter-page-2-evergreen-mitten": {
+      "id": "winter-page-2-evergreen-mitten",
+      "name": "插着松枝的手套",
+      "category": "illustration",
+      "type": "sticker",
+      "w": 131,
+      "h": 172,
+      "styles": [
+        "冬日手绘",
+        "原图拆分 · 02"
+      ],
+      "props": {
+        "asset": "winter-page-2-evergreen-mitten"
+      },
+      "templates": [],
+      "collection": "冬日手绘",
+      "credit": "@松林团长"
+    },
+    "winter-page-2-small-sprig": {
+      "id": "winter-page-2-small-sprig",
+      "name": "袖珍冬叶枝",
+      "category": "illustration",
+      "type": "sticker",
+      "w": 84,
+      "h": 69,
+      "styles": [
+        "冬日手绘",
+        "原图拆分 · 02"
+      ],
+      "props": {
+        "asset": "winter-page-2-small-sprig"
+      },
+      "templates": [],
+      "collection": "冬日手绘",
+      "credit": "@松林团长"
+    },
+    "winter-page-2-little-drum": {
+      "id": "winter-page-2-little-drum",
+      "name": "彩绘复古小鼓",
+      "category": "illustration",
+      "type": "sticker",
+      "w": 105,
+      "h": 120,
+      "styles": [
+        "冬日手绘",
+        "原图拆分 · 02"
+      ],
+      "props": {
+        "asset": "winter-page-2-little-drum"
+      },
+      "templates": [],
+      "collection": "冬日手绘",
+      "credit": "@松林团长"
+    },
+    "winter-page-2-red-enamel-mug": {
+      "id": "winter-page-2-red-enamel-mug",
+      "name": "红色搪瓷杯",
+      "category": "illustration",
+      "type": "sticker",
+      "w": 99,
+      "h": 76,
+      "styles": [
+        "冬日手绘",
+        "原图拆分 · 02"
+      ],
+      "props": {
+        "asset": "winter-page-2-red-enamel-mug"
+      },
+      "templates": [],
+      "collection": "冬日手绘",
+      "credit": "@松林团长"
+    },
+    "winter-page-2-winter-wayfinding-sign": {
+      "id": "winter-page-2-winter-wayfinding-sign",
+      "name": "松枝下的冬日路牌",
+      "category": "illustration",
+      "type": "sticker",
+      "w": 301,
+      "h": 419,
+      "styles": [
+        "冬日手绘",
+        "原图拆分 · 02"
+      ],
+      "props": {
+        "asset": "winter-page-2-winter-wayfinding-sign"
+      },
+      "templates": [],
+      "collection": "冬日手绘",
+      "credit": "@松林团长"
+    },
+    "winter-page-2-blue-sealed-envelope": {
+      "id": "winter-page-2-blue-sealed-envelope",
+      "name": "蓝色封蜡信封",
+      "category": "notes",
+      "type": "sticker",
+      "w": 78,
+      "h": 69,
+      "styles": [
+        "冬日手绘",
+        "原图拆分 · 02"
+      ],
+      "props": {
+        "asset": "winter-page-2-blue-sealed-envelope"
+      },
+      "templates": [],
+      "collection": "冬日手绘",
+      "credit": "@松林团长"
+    },
+    "winter-page-2-winter-bicycle": {
+      "id": "winter-page-2-winter-bicycle",
+      "name": "载着松枝和灯的红自行车",
+      "category": "illustration",
+      "type": "sticker",
+      "w": 444,
+      "h": 336,
+      "styles": [
+        "冬日手绘",
+        "原图拆分 · 02"
+      ],
+      "props": {
+        "asset": "winter-page-2-winter-bicycle"
+      },
+      "templates": [],
+      "collection": "冬日手绘",
+      "credit": "@松林团长"
+    },
+    "winter-01-cafe-coffee-grinder": {
+      "id": "winter-01-cafe-coffee-grinder",
+      "name": "古董手摇磨豆机",
+      "category": "illustration",
+      "type": "sticker",
+      "w": 249,
+      "h": 299,
+      "styles": [
+        "冬日手绘",
+        "咖啡与点心"
+      ],
+      "props": {
+        "asset": "winter-01-cafe-coffee-grinder"
+      },
+      "templates": [],
+      "collection": "冬日手绘"
+    },
+    "winter-01-cafe-cafe-au-lait": {
+      "id": "winter-01-cafe-cafe-au-lait",
+      "name": "棱面欧蕾玻璃杯",
+      "category": "illustration",
+      "type": "sticker",
+      "w": 201,
+      "h": 246,
+      "styles": [
+        "冬日手绘",
+        "咖啡与点心"
+      ],
+      "props": {
+        "asset": "winter-01-cafe-cafe-au-lait"
+      },
+      "templates": [],
+      "collection": "冬日手绘"
+    },
+    "winter-01-cafe-checked-coffee-dripper": {
+      "id": "winter-01-cafe-checked-coffee-dripper",
+      "name": "蓝格手冲滤杯",
+      "category": "illustration",
+      "type": "sticker",
+      "w": 258,
+      "h": 244,
+      "styles": [
+        "冬日手绘",
+        "咖啡与点心"
+      ],
+      "props": {
+        "asset": "winter-01-cafe-checked-coffee-dripper"
+      },
+      "templates": [],
+      "collection": "冬日手绘"
+    },
+    "winter-01-cafe-cinnamon-bun": {
+      "id": "winter-01-cafe-cinnamon-bun",
+      "name": "肉桂卷与花边碟",
+      "category": "illustration",
+      "type": "sticker",
+      "w": 292,
+      "h": 210,
+      "styles": [
+        "冬日手绘",
+        "咖啡与点心"
+      ],
+      "props": {
+        "asset": "winter-01-cafe-cinnamon-bun"
+      },
+      "templates": [],
+      "collection": "冬日手绘"
+    },
+    "winter-01-cafe-embossed-spoon": {
+      "id": "winter-01-cafe-embossed-spoon",
+      "name": "浮雕银勺",
+      "category": "illustration",
+      "type": "sticker",
+      "w": 239,
+      "h": 269,
+      "styles": [
+        "冬日手绘",
+        "咖啡与点心"
+      ],
+      "props": {
+        "asset": "winter-01-cafe-embossed-spoon"
+      },
+      "templates": [],
+      "collection": "冬日手绘"
+    },
+    "winter-01-cafe-cloth-jam-jar": {
+      "id": "winter-01-cafe-cloth-jam-jar",
+      "name": "布盖草莓果酱",
+      "category": "illustration",
+      "type": "sticker",
+      "w": 272,
+      "h": 253,
+      "styles": [
+        "冬日手绘",
+        "咖啡与点心"
+      ],
+      "props": {
+        "asset": "winter-01-cafe-cloth-jam-jar"
+      },
+      "templates": [],
+      "collection": "冬日手绘"
+    },
+    "winter-01-cafe-burgundy-thermos": {
+      "id": "winter-01-cafe-burgundy-thermos",
+      "name": "酒红旧保温壶",
+      "category": "illustration",
+      "type": "sticker",
+      "w": 163,
+      "h": 294,
+      "styles": [
+        "冬日手绘",
+        "咖啡与点心"
+      ],
+      "props": {
+        "asset": "winter-01-cafe-burgundy-thermos"
+      },
+      "templates": [],
+      "collection": "冬日手绘"
+    },
+    "winter-01-cafe-chamomile-teacup": {
+      "id": "winter-01-cafe-chamomile-teacup",
+      "name": "洋甘菊茶杯",
+      "category": "illustration",
+      "type": "sticker",
+      "w": 301,
+      "h": 227,
+      "styles": [
+        "冬日手绘",
+        "咖啡与点心"
+      ],
+      "props": {
+        "asset": "winter-01-cafe-chamomile-teacup"
+      },
+      "templates": [],
+      "collection": "冬日手绘"
+    },
+    "winter-01-cafe-enamel-milk-jug": {
+      "id": "winter-01-cafe-enamel-milk-jug",
+      "name": "搪瓷奶壶",
+      "category": "illustration",
+      "type": "sticker",
+      "w": 256,
+      "h": 267,
+      "styles": [
+        "冬日手绘",
+        "咖啡与点心"
+      ],
+      "props": {
+        "asset": "winter-01-cafe-enamel-milk-jug"
+      },
+      "templates": [],
+      "collection": "冬日手绘"
+    },
+    "winter-01-cafe-buttered-toast": {
+      "id": "winter-01-cafe-buttered-toast",
+      "name": "黄油吐司",
+      "category": "illustration",
+      "type": "sticker",
+      "w": 303,
+      "h": 235,
+      "styles": [
+        "冬日手绘",
+        "咖啡与点心"
+      ],
+      "props": {
+        "asset": "winter-01-cafe-buttered-toast"
+      },
+      "templates": [],
+      "collection": "冬日手绘"
+    },
+    "winter-01-cafe-folded-pastry-bag": {
+      "id": "winter-01-cafe-folded-pastry-bag",
+      "name": "折口点心袋",
+      "category": "illustration",
+      "type": "sticker",
+      "w": 242,
+      "h": 279,
+      "styles": [
+        "冬日手绘",
+        "咖啡与点心"
+      ],
+      "props": {
+        "asset": "winter-01-cafe-folded-pastry-bag"
+      },
+      "templates": [],
+      "collection": "冬日手绘"
+    },
+    "winter-01-cafe-coffee-bean-scoop": {
+      "id": "winter-01-cafe-coffee-bean-scoop",
+      "name": "木柄咖啡豆勺",
+      "category": "illustration",
+      "type": "sticker",
+      "w": 285,
+      "h": 260,
+      "styles": [
+        "冬日手绘",
+        "咖啡与点心"
+      ],
+      "props": {
+        "asset": "winter-01-cafe-coffee-bean-scoop"
+      },
+      "templates": [],
+      "collection": "冬日手绘"
+    },
+    "winter-01-cafe-honey-dipper-jar": {
+      "id": "winter-01-cafe-honey-dipper-jar",
+      "name": "蜂蜜罐与搅棒",
+      "category": "illustration",
+      "type": "sticker",
+      "w": 217,
+      "h": 301,
+      "styles": [
+        "冬日手绘",
+        "咖啡与点心"
+      ],
+      "props": {
+        "asset": "winter-01-cafe-honey-dipper-jar"
+      },
+      "templates": [],
+      "collection": "冬日手绘"
+    },
+    "winter-01-cafe-moka-pot": {
+      "id": "winter-01-cafe-moka-pot",
+      "name": "小摩卡壶",
+      "category": "illustration",
+      "type": "sticker",
+      "w": 260,
+      "h": 294,
+      "styles": [
+        "冬日手绘",
+        "咖啡与点心"
+      ],
+      "props": {
+        "asset": "winter-01-cafe-moka-pot"
+      },
+      "templates": [],
+      "collection": "冬日手绘"
+    },
+    "winter-01-cafe-botanical-tea-tin": {
+      "id": "winter-01-cafe-botanical-tea-tin",
+      "name": "植物纹茶叶罐",
+      "category": "illustration",
+      "type": "sticker",
+      "w": 220,
+      "h": 264,
+      "styles": [
+        "冬日手绘",
+        "咖啡与点心"
+      ],
+      "props": {
+        "asset": "winter-01-cafe-botanical-tea-tin"
+      },
+      "templates": [],
+      "collection": "冬日手绘"
+    },
+    "winter-01-cafe-oval-biscuits": {
+      "id": "winter-01-cafe-oval-biscuits",
+      "name": "两片椭圆饼干",
+      "category": "illustration",
+      "type": "sticker",
+      "w": 287,
+      "h": 226,
+      "styles": [
+        "冬日手绘",
+        "咖啡与点心"
+      ],
+      "props": {
+        "asset": "winter-01-cafe-oval-biscuits"
+      },
+      "templates": [],
+      "collection": "冬日手绘"
+    },
+    "winter-02-wardrobe-blue-cable-knit": {
+      "id": "winter-02-wardrobe-blue-cable-knit",
+      "name": "雾蓝麻花毛衣",
+      "category": "illustration",
+      "type": "sticker",
+      "w": 299,
+      "h": 289,
+      "styles": [
+        "冬日手绘",
+        "冬日衣橱"
+      ],
+      "props": {
+        "asset": "winter-02-wardrobe-blue-cable-knit"
+      },
+      "templates": [],
+      "collection": "冬日手绘"
+    },
+    "winter-02-wardrobe-rust-balaclava": {
+      "id": "winter-02-wardrobe-rust-balaclava",
+      "name": "肉桂色针织帽",
+      "category": "illustration",
+      "type": "sticker",
+      "w": 211,
+      "h": 291,
+      "styles": [
+        "冬日手绘",
+        "冬日衣橱"
+      ],
+      "props": {
+        "asset": "winter-02-wardrobe-rust-balaclava"
+      },
+      "templates": [],
+      "collection": "冬日手绘"
+    },
+    "winter-02-wardrobe-plaid-scarf": {
+      "id": "winter-02-wardrobe-plaid-scarf",
+      "name": "苔绿格纹围巾",
+      "category": "illustration",
+      "type": "sticker",
+      "w": 286,
+      "h": 287,
+      "styles": [
+        "冬日手绘",
+        "冬日衣橱"
+      ],
+      "props": {
+        "asset": "winter-02-wardrobe-plaid-scarf"
+      },
+      "templates": [],
+      "collection": "冬日手绘"
+    },
+    "winter-02-wardrobe-tied-wool-mittens": {
+      "id": "winter-02-wardrobe-tied-wool-mittens",
+      "name": "系带毛线手套",
+      "category": "illustration",
+      "type": "sticker",
+      "w": 271,
+      "h": 296,
+      "styles": [
+        "冬日手绘",
+        "冬日衣橱"
+      ],
+      "props": {
+        "asset": "winter-02-wardrobe-tied-wool-mittens"
+      },
+      "templates": [],
+      "collection": "冬日手绘"
+    },
+    "winter-02-wardrobe-corduroy-coat": {
+      "id": "winter-02-wardrobe-corduroy-coat",
+      "name": "灯芯绒挂衣",
+      "category": "illustration",
+      "type": "sticker",
+      "w": 292,
+      "h": 322,
+      "styles": [
+        "冬日手绘",
+        "冬日衣橱"
+      ],
+      "props": {
+        "asset": "winter-02-wardrobe-corduroy-coat"
+      },
+      "templates": [],
+      "collection": "冬日手绘"
+    },
+    "winter-02-wardrobe-red-winter-clogs": {
+      "id": "winter-02-wardrobe-red-winter-clogs",
+      "name": "砖红冬鞋",
+      "category": "illustration",
+      "type": "sticker",
+      "w": 298,
+      "h": 258,
+      "styles": [
+        "冬日手绘",
+        "冬日衣橱"
+      ],
+      "props": {
+        "asset": "winter-02-wardrobe-red-winter-clogs"
+      },
+      "templates": [],
+      "collection": "冬日手绘"
+    },
+    "winter-02-wardrobe-ribbed-socks": {
+      "id": "winter-02-wardrobe-ribbed-socks",
+      "name": "两只罗纹袜",
+      "category": "illustration",
+      "type": "sticker",
+      "w": 266,
+      "h": 292,
+      "styles": [
+        "冬日手绘",
+        "冬日衣橱"
+      ],
+      "props": {
+        "asset": "winter-02-wardrobe-ribbed-socks"
+      },
+      "templates": [],
+      "collection": "冬日手绘"
+    },
+    "winter-02-wardrobe-pink-quilted-bonnet": {
+      "id": "winter-02-wardrobe-pink-quilted-bonnet",
+      "name": "浅粉绗缝帽",
+      "category": "illustration",
+      "type": "sticker",
+      "w": 253,
+      "h": 299,
+      "styles": [
+        "冬日手绘",
+        "冬日衣橱"
+      ],
+      "props": {
+        "asset": "winter-02-wardrobe-pink-quilted-bonnet"
+      },
+      "templates": [],
+      "collection": "冬日手绘"
+    },
+    "winter-02-wardrobe-leather-satchel": {
+      "id": "winter-02-wardrobe-leather-satchel",
+      "name": "焦糖色皮挎包",
+      "category": "illustration",
+      "type": "sticker",
+      "w": 310,
+      "h": 240,
+      "styles": [
+        "冬日手绘",
+        "冬日衣橱"
+      ],
+      "props": {
+        "asset": "winter-02-wardrobe-leather-satchel"
+      },
+      "templates": [],
+      "collection": "冬日手绘"
+    },
+    "winter-02-wardrobe-tweed-beret": {
+      "id": "winter-02-wardrobe-tweed-beret",
+      "name": "粗花呢贝雷帽",
+      "category": "illustration",
+      "type": "sticker",
+      "w": 310,
+      "h": 226,
+      "styles": [
+        "冬日手绘",
+        "冬日衣橱"
+      ],
+      "props": {
+        "asset": "winter-02-wardrobe-tweed-beret"
+      },
+      "templates": [],
+      "collection": "冬日手绘"
+    },
+    "winter-02-wardrobe-moss-hiking-boots": {
+      "id": "winter-02-wardrobe-moss-hiking-boots",
+      "name": "苔绿系带靴",
+      "category": "illustration",
+      "type": "sticker",
+      "w": 304,
+      "h": 262,
+      "styles": [
+        "冬日手绘",
+        "冬日衣橱"
+      ],
+      "props": {
+        "asset": "winter-02-wardrobe-moss-hiking-boots"
+      },
+      "templates": [],
+      "collection": "冬日手绘"
+    },
+    "winter-02-wardrobe-indigo-wool-coat": {
+      "id": "winter-02-wardrobe-indigo-wool-coat",
+      "name": "靛蓝羊毛外套",
+      "category": "illustration",
+      "type": "sticker",
+      "w": 280,
+      "h": 303,
+      "styles": [
+        "冬日手绘",
+        "冬日衣橱"
+      ],
+      "props": {
+        "asset": "winter-02-wardrobe-indigo-wool-coat"
+      },
+      "templates": [],
+      "collection": "冬日手绘"
+    },
+    "winter-02-wardrobe-knitted-vest": {
+      "id": "winter-02-wardrobe-knitted-vest",
+      "name": "提花针织背心",
+      "category": "illustration",
+      "type": "sticker",
+      "w": 254,
+      "h": 292,
+      "styles": [
+        "冬日手绘",
+        "冬日衣橱"
+      ],
+      "props": {
+        "asset": "winter-02-wardrobe-knitted-vest"
+      },
+      "templates": [],
+      "collection": "冬日手绘"
+    },
+    "winter-02-wardrobe-wire-eyeglasses": {
+      "id": "winter-02-wardrobe-wire-eyeglasses",
+      "name": "细框眼镜",
+      "category": "illustration",
+      "type": "sticker",
+      "w": 285,
+      "h": 152,
+      "styles": [
+        "冬日手绘",
+        "冬日衣橱"
+      ],
+      "props": {
+        "asset": "winter-02-wardrobe-wire-eyeglasses"
+      },
+      "templates": [],
+      "collection": "冬日手绘"
+    },
+    "winter-02-wardrobe-rolled-wool-blanket": {
+      "id": "winter-02-wardrobe-rolled-wool-blanket",
+      "name": "皮带卷毯",
+      "category": "illustration",
+      "type": "sticker",
+      "w": 309,
+      "h": 236,
+      "styles": [
+        "冬日手绘",
+        "冬日衣橱"
+      ],
+      "props": {
+        "asset": "winter-02-wardrobe-rolled-wool-blanket"
+      },
+      "templates": [],
+      "collection": "冬日手绘"
+    },
+    "winter-02-wardrobe-folded-umbrella": {
+      "id": "winter-02-wardrobe-folded-umbrella",
+      "name": "花纹折叠伞",
+      "category": "illustration",
+      "type": "sticker",
+      "w": 241,
+      "h": 306,
+      "styles": [
+        "冬日手绘",
+        "冬日衣橱"
+      ],
+      "props": {
+        "asset": "winter-02-wardrobe-folded-umbrella"
+      },
+      "templates": [],
+      "collection": "冬日手绘"
+    },
+    "winter-03-winter-spruce-swag": {
+      "id": "winter-03-winter-spruce-swag",
+      "name": "松枝拱形挂饰",
+      "category": "illustration",
+      "type": "sticker",
+      "w": 307,
+      "h": 253,
+      "styles": [
+        "冬日手绘",
+        "冬日节庆"
+      ],
+      "props": {
+        "asset": "winter-03-winter-spruce-swag"
+      },
+      "templates": [],
+      "collection": "冬日手绘"
+    },
+    "winter-03-winter-tied-postcard": {
+      "id": "winter-03-winter-tied-postcard",
+      "name": "棉绳邮笺",
+      "category": "notes",
+      "type": "sticker",
+      "w": 267,
+      "h": 202,
+      "styles": [
+        "冬日手绘",
+        "冬日节庆"
+      ],
+      "props": {
+        "asset": "winter-03-winter-tied-postcard"
+      },
+      "templates": [],
+      "collection": "冬日手绘"
+    },
+    "winter-03-winter-brass-sleigh-bell": {
+      "id": "winter-03-winter-brass-sleigh-bell",
+      "name": "系红带的黄铜铃",
+      "category": "illustration",
+      "type": "sticker",
+      "w": 287,
+      "h": 231,
+      "styles": [
+        "冬日手绘",
+        "冬日节庆"
+      ],
+      "props": {
+        "asset": "winter-03-winter-brass-sleigh-bell"
+      },
+      "templates": [],
+      "collection": "冬日手绘"
+    },
+    "winter-03-winter-taper-candle-pair": {
+      "id": "winter-03-winter-taper-candle-pair",
+      "name": "两根蜂蜡蜡烛",
+      "category": "illustration",
+      "type": "sticker",
+      "w": 191,
+      "h": 301,
+      "styles": [
+        "冬日手绘",
+        "冬日节庆"
+      ],
+      "props": {
+        "asset": "winter-03-winter-taper-candle-pair"
+      },
+      "templates": [],
+      "collection": "冬日手绘"
+    },
+    "winter-03-winter-gingham-kraft-parcel": {
+      "id": "winter-03-winter-gingham-kraft-parcel",
+      "name": "格纹带牛皮纸包裹",
+      "category": "illustration",
+      "type": "sticker",
+      "w": 291,
+      "h": 249,
+      "styles": [
+        "冬日手绘",
+        "冬日节庆"
+      ],
+      "props": {
+        "asset": "winter-03-winter-gingham-kraft-parcel"
+      },
+      "templates": [],
+      "collection": "冬日手绘"
+    },
+    "winter-03-winter-gingerbread-house": {
+      "id": "winter-03-winter-gingerbread-house",
+      "name": "姜饼小屋",
+      "category": "illustration",
+      "type": "sticker",
+      "w": 280,
+      "h": 291,
+      "styles": [
+        "冬日手绘",
+        "冬日节庆"
+      ],
+      "props": {
+        "asset": "winter-03-winter-gingerbread-house"
+      },
+      "templates": [],
+      "collection": "冬日手绘"
+    },
+    "winter-03-winter-dried-orange-garland": {
+      "id": "winter-03-winter-dried-orange-garland",
+      "name": "橙片挂绳",
+      "category": "illustration",
+      "type": "sticker",
+      "w": 321,
+      "h": 229,
+      "styles": [
+        "冬日手绘",
+        "冬日节庆"
+      ],
+      "props": {
+        "asset": "winter-03-winter-dried-orange-garland"
+      },
+      "templates": [],
+      "collection": "冬日手绘"
+    },
+    "winter-03-winter-spruce-knit-stocking": {
+      "id": "winter-03-winter-spruce-knit-stocking",
+      "name": "松枝针织袜",
+      "category": "illustration",
+      "type": "sticker",
+      "w": 210,
+      "h": 327,
+      "styles": [
+        "冬日手绘",
+        "冬日节庆"
+      ],
+      "props": {
+        "asset": "winter-03-winter-spruce-knit-stocking"
+      },
+      "templates": [],
+      "collection": "冬日手绘"
+    },
+    "winter-03-winter-diamond-hand-drum": {
+      "id": "winter-03-winter-diamond-hand-drum",
+      "name": "菱形花纹手鼓",
+      "category": "illustration",
+      "type": "sticker",
+      "w": 252,
+      "h": 256,
+      "styles": [
+        "冬日手绘",
+        "冬日节庆"
+      ],
+      "props": {
+        "asset": "winter-03-winter-diamond-hand-drum"
+      },
+      "templates": [],
+      "collection": "冬日手绘"
+    },
+    "winter-03-winter-winter-berry-twig": {
+      "id": "winter-03-winter-winter-berry-twig",
+      "name": "冬日红果枝",
+      "category": "illustration",
+      "type": "sticker",
+      "w": 290,
+      "h": 266,
+      "styles": [
+        "冬日手绘",
+        "冬日节庆"
+      ],
+      "props": {
+        "asset": "winter-03-winter-winter-berry-twig"
+      },
+      "templates": [],
+      "collection": "冬日手绘"
+    },
+    "winter-03-winter-folded-paper-star": {
+      "id": "winter-03-winter-folded-paper-star",
+      "name": "折纸星挂件",
+      "category": "illustration",
+      "type": "sticker",
+      "w": 275,
+      "h": 312,
+      "styles": [
+        "冬日手绘",
+        "冬日节庆"
+      ],
+      "props": {
+        "asset": "winter-03-winter-folded-paper-star"
+      },
+      "templates": [],
+      "collection": "冬日手绘"
+    },
+    "winter-03-winter-red-paper-lantern": {
+      "id": "winter-03-winter-red-paper-lantern",
+      "name": "红纸提灯",
+      "category": "illustration",
+      "type": "sticker",
+      "w": 235,
+      "h": 305,
+      "styles": [
+        "冬日手绘",
+        "冬日节庆"
+      ],
+      "props": {
+        "asset": "winter-03-winter-red-paper-lantern"
+      },
+      "templates": [],
+      "collection": "冬日手绘"
+    },
+    "winter-03-winter-pinecone-cluster": {
+      "id": "winter-03-winter-pinecone-cluster",
+      "name": "系绳松果",
+      "category": "illustration",
+      "type": "sticker",
+      "w": 270,
+      "h": 272,
+      "styles": [
+        "冬日手绘",
+        "冬日节庆"
+      ],
+      "props": {
+        "asset": "winter-03-winter-pinecone-cluster"
+      },
+      "templates": [],
+      "collection": "冬日手绘"
+    },
+    "winter-03-winter-wax-sealed-envelope": {
+      "id": "winter-03-winter-wax-sealed-envelope",
+      "name": "深蓝封蜡信封",
+      "category": "notes",
+      "type": "sticker",
+      "w": 278,
+      "h": 204,
+      "styles": [
+        "冬日手绘",
+        "冬日节庆"
+      ],
+      "props": {
+        "asset": "winter-03-winter-wax-sealed-envelope"
+      },
+      "templates": [],
+      "collection": "冬日手绘"
+    },
+    "winter-03-winter-spruce-sled": {
+      "id": "winter-03-winter-spruce-sled",
+      "name": "带松枝的小雪橇",
+      "category": "illustration",
+      "type": "sticker",
+      "w": 325,
+      "h": 237,
+      "styles": [
+        "冬日手绘",
+        "冬日节庆"
+      ],
+      "props": {
+        "asset": "winter-03-winter-spruce-sled"
+      },
+      "templates": [],
+      "collection": "冬日手绘"
+    },
+    "winter-03-winter-paper-snowflake": {
+      "id": "winter-03-winter-paper-snowflake",
+      "name": "镂空纸雪花",
+      "category": "illustration",
+      "type": "sticker",
+      "w": 269,
+      "h": 284,
+      "styles": [
+        "冬日手绘",
+        "冬日节庆"
+      ],
+      "props": {
+        "asset": "winter-03-winter-paper-snowflake"
+      },
+      "templates": [],
+      "collection": "冬日手绘"
+    },
+    "winter-04-home-glass-wall-sconce": {
+      "id": "winter-04-home-glass-wall-sconce",
+      "name": "古董玻璃壁灯",
+      "category": "illustration",
+      "type": "sticker",
+      "w": 265,
+      "h": 293,
+      "styles": [
+        "冬日手绘",
+        "老房子里的物件"
+      ],
+      "props": {
+        "asset": "winter-04-home-glass-wall-sconce"
+      },
+      "templates": [],
+      "collection": "冬日手绘"
+    },
+    "winter-04-home-red-thread-spool": {
+      "id": "winter-04-home-red-thread-spool",
+      "name": "红线轴",
+      "category": "illustration",
+      "type": "sticker",
+      "w": 206,
+      "h": 215,
+      "styles": [
+        "冬日手绘",
+        "老房子里的物件"
+      ],
+      "props": {
+        "asset": "winter-04-home-red-thread-spool"
+      },
+      "templates": [],
+      "collection": "冬日手绘"
+    },
+    "winter-04-home-green-kitchen-scale": {
+      "id": "winter-04-home-green-kitchen-scale",
+      "name": "浅绿指针厨房秤",
+      "category": "illustration",
+      "type": "sticker",
+      "w": 226,
+      "h": 270,
+      "styles": [
+        "冬日手绘",
+        "老房子里的物件"
+      ],
+      "props": {
+        "asset": "winter-04-home-green-kitchen-scale"
+      },
+      "templates": [],
+      "collection": "冬日手绘"
+    },
+    "winter-04-home-woven-seat-stool": {
+      "id": "winter-04-home-woven-seat-stool",
+      "name": "藤面矮凳",
+      "category": "illustration",
+      "type": "sticker",
+      "w": 253,
+      "h": 264,
+      "styles": [
+        "冬日手绘",
+        "老房子里的物件"
+      ],
+      "props": {
+        "asset": "winter-04-home-woven-seat-stool"
+      },
+      "templates": [],
+      "collection": "冬日手绘"
+    },
+    "winter-04-home-tulip-table-lamp": {
+      "id": "winter-04-home-tulip-table-lamp",
+      "name": "郁金香形台灯",
+      "category": "illustration",
+      "type": "sticker",
+      "w": 204,
+      "h": 288,
+      "styles": [
+        "冬日手绘",
+        "老房子里的物件"
+      ],
+      "props": {
+        "asset": "winter-04-home-tulip-table-lamp"
+      },
+      "templates": [],
+      "collection": "冬日手绘"
+    },
+    "winter-04-home-wicker-picnic-hamper": {
+      "id": "winter-04-home-wicker-picnic-hamper",
+      "name": "带提手野餐篮",
+      "category": "illustration",
+      "type": "sticker",
+      "w": 270,
+      "h": 263,
+      "styles": [
+        "冬日手绘",
+        "老房子里的物件"
+      ],
+      "props": {
+        "asset": "winter-04-home-wicker-picnic-hamper"
+      },
+      "templates": [],
+      "collection": "冬日手绘"
+    },
+    "winter-04-home-magazine-stack": {
+      "id": "winter-04-home-magazine-stack",
+      "name": "旧杂志一摞",
+      "category": "illustration",
+      "type": "sticker",
+      "w": 291,
+      "h": 225,
+      "styles": [
+        "冬日手绘",
+        "老房子里的物件"
+      ],
+      "props": {
+        "asset": "winter-04-home-magazine-stack"
+      },
+      "templates": [],
+      "collection": "冬日手绘"
+    },
+    "winter-04-home-enamel-wash-basin": {
+      "id": "winter-04-home-enamel-wash-basin",
+      "name": "搪瓷盆与格纹布",
+      "category": "illustration",
+      "type": "sticker",
+      "w": 293,
+      "h": 204,
+      "styles": [
+        "冬日手绘",
+        "老房子里的物件"
+      ],
+      "props": {
+        "asset": "winter-04-home-enamel-wash-basin"
+      },
+      "templates": [],
+      "collection": "冬日手绘"
+    },
+    "winter-04-home-potted-oxalis": {
+      "id": "winter-04-home-potted-oxalis",
+      "name": "陶盆酢浆草",
+      "category": "illustration",
+      "type": "sticker",
+      "w": 268,
+      "h": 282,
+      "styles": [
+        "冬日手绘",
+        "老房子里的物件"
+      ],
+      "props": {
+        "asset": "winter-04-home-potted-oxalis"
+      },
+      "templates": [],
+      "collection": "冬日手绘"
+    },
+    "winter-04-home-oak-tea-cabinet": {
+      "id": "winter-04-home-oak-tea-cabinet",
+      "name": "橡木双抽茶柜",
+      "category": "illustration",
+      "type": "sticker",
+      "w": 247,
+      "h": 305,
+      "styles": [
+        "冬日手绘",
+        "老房子里的物件"
+      ],
+      "props": {
+        "asset": "winter-04-home-oak-tea-cabinet"
+      },
+      "templates": [],
+      "collection": "冬日手绘"
+    },
+    "winter-04-home-vintage-sewing-machine": {
+      "id": "winter-04-home-vintage-sewing-machine",
+      "name": "老式缝纫机",
+      "category": "notes",
+      "type": "sticker",
+      "w": 305,
+      "h": 268,
+      "styles": [
+        "冬日手绘",
+        "老房子里的物件"
+      ],
+      "props": {
+        "asset": "winter-04-home-vintage-sewing-machine"
+      },
+      "templates": [],
+      "collection": "冬日手绘"
+    },
+    "winter-04-home-oval-rattan-mirror": {
+      "id": "winter-04-home-oval-rattan-mirror",
+      "name": "藤编椭圆镜",
+      "category": "illustration",
+      "type": "sticker",
+      "w": 225,
+      "h": 311,
+      "styles": [
+        "冬日手绘",
+        "老房子里的物件"
+      ],
+      "props": {
+        "asset": "winter-04-home-oval-rattan-mirror"
+      },
+      "templates": [],
+      "collection": "冬日手绘"
+    },
+    "winter-04-home-hearth-bellows": {
+      "id": "winter-04-home-hearth-bellows",
+      "name": "壁炉鼓风囊",
+      "category": "illustration",
+      "type": "sticker",
+      "w": 275,
+      "h": 274,
+      "styles": [
+        "冬日手绘",
+        "老房子里的物件"
+      ],
+      "props": {
+        "asset": "winter-04-home-hearth-bellows"
+      },
+      "templates": [],
+      "collection": "冬日手绘"
+    },
+    "winter-04-home-wooden-peg-rail": {
+      "id": "winter-04-home-wooden-peg-rail",
+      "name": "木挂杆与挂布",
+      "category": "illustration",
+      "type": "sticker",
+      "w": 282,
+      "h": 263,
+      "styles": [
+        "冬日手绘",
+        "老房子里的物件"
+      ],
+      "props": {
+        "asset": "winter-04-home-wooden-peg-rail"
+      },
+      "templates": [],
+      "collection": "冬日手绘"
+    },
+    "winter-04-home-percolator-tray": {
+      "id": "winter-04-home-percolator-tray",
+      "name": "托盘上的渗滤壶",
+      "category": "illustration",
+      "type": "sticker",
+      "w": 275,
+      "h": 264,
+      "styles": [
+        "冬日手绘",
+        "老房子里的物件"
+      ],
+      "props": {
+        "asset": "winter-04-home-percolator-tray"
+      },
+      "templates": [],
+      "collection": "冬日手绘"
+    },
+    "winter-04-home-florist-twig-bucket": {
+      "id": "winter-04-home-florist-twig-bucket",
+      "name": "花桶与枯枝",
+      "category": "illustration",
+      "type": "sticker",
+      "w": 269,
+      "h": 304,
+      "styles": [
+        "冬日手绘",
+        "老房子里的物件"
+      ],
+      "props": {
+        "asset": "winter-04-home-florist-twig-bucket"
+      },
+      "templates": [],
+      "collection": "冬日手绘"
+    },
+    "winter-05-outdoors-sage-city-bicycle": {
+      "id": "winter-05-outdoors-sage-city-bicycle",
+      "name": "鼠尾草绿自行车",
+      "category": "illustration",
+      "type": "sticker",
+      "w": 311,
+      "h": 263,
+      "styles": [
+        "冬日手绘",
+        "街角与出门"
+      ],
+      "props": {
+        "asset": "winter-05-outdoors-sage-city-bicycle"
+      },
+      "templates": [],
+      "collection": "冬日手绘"
+    },
+    "winter-05-outdoors-slate-blue-tram": {
+      "id": "winter-05-outdoors-slate-blue-tram",
+      "name": "蓝灰有轨电车",
+      "category": "illustration",
+      "type": "sticker",
+      "w": 285,
+      "h": 211,
+      "styles": [
+        "冬日手绘",
+        "街角与出门"
+      ],
+      "props": {
+        "asset": "winter-05-outdoors-slate-blue-tram"
+      },
+      "templates": [],
+      "collection": "冬日手绘"
+    },
+    "winter-05-outdoors-stone-steps-with-leaves": {
+      "id": "winter-05-outdoors-stone-steps-with-leaves",
+      "name": "落叶石阶",
+      "category": "illustration",
+      "type": "sticker",
+      "w": 292,
+      "h": 288,
+      "styles": [
+        "冬日手绘",
+        "街角与出门"
+      ],
+      "props": {
+        "asset": "winter-05-outdoors-stone-steps-with-leaves"
+      },
+      "templates": [],
+      "collection": "冬日手绘"
+    },
+    "winter-05-outdoors-red-enamel-mailbox": {
+      "id": "winter-05-outdoors-red-enamel-mailbox",
+      "name": "红色搪瓷邮筒",
+      "category": "illustration",
+      "type": "sticker",
+      "w": 204,
+      "h": 292,
+      "styles": [
+        "冬日手绘",
+        "街角与出门"
+      ],
+      "props": {
+        "asset": "winter-05-outdoors-red-enamel-mailbox"
+      },
+      "templates": [],
+      "collection": "冬日手绘"
+    },
+    "winter-05-outdoors-old-street-lantern": {
+      "id": "winter-05-outdoors-old-street-lantern",
+      "name": "老街路灯",
+      "category": "illustration",
+      "type": "sticker",
+      "w": 165,
+      "h": 301,
+      "styles": [
+        "冬日手绘",
+        "街角与出门"
+      ],
+      "props": {
+        "asset": "winter-05-outdoors-old-street-lantern"
+      },
+      "templates": [],
+      "collection": "冬日手绘"
+    },
+    "winter-05-outdoors-snowy-wooden-bench": {
+      "id": "winter-05-outdoors-snowy-wooden-bench",
+      "name": "积雪木长椅",
+      "category": "illustration",
+      "type": "sticker",
+      "w": 299,
+      "h": 220,
+      "styles": [
+        "冬日手绘",
+        "街角与出门"
+      ],
+      "props": {
+        "asset": "winter-05-outdoors-snowy-wooden-bench"
+      },
+      "templates": [],
+      "collection": "冬日手绘"
+    },
+    "winter-05-outdoors-market-bag-baguettes": {
+      "id": "winter-05-outdoors-market-bag-baguettes",
+      "name": "装着法棍的帆布袋",
+      "category": "illustration",
+      "type": "sticker",
+      "w": 263,
+      "h": 290,
+      "styles": [
+        "冬日手绘",
+        "街角与出门"
+      ],
+      "props": {
+        "asset": "winter-05-outdoors-market-bag-baguettes"
+      },
+      "templates": [],
+      "collection": "冬日手绘"
+    },
+    "winter-05-outdoors-pear-market-crate": {
+      "id": "winter-05-outdoors-pear-market-crate",
+      "name": "棚下装梨的木箱",
+      "category": "illustration",
+      "type": "sticker",
+      "w": 303,
+      "h": 289,
+      "styles": [
+        "冬日手绘",
+        "街角与出门"
+      ],
+      "props": {
+        "asset": "winter-05-outdoors-pear-market-crate"
+      },
+      "templates": [],
+      "collection": "冬日手绘"
+    },
+    "winter-05-outdoors-brown-walking-shoes": {
+      "id": "winter-05-outdoors-brown-walking-shoes",
+      "name": "棕色步行鞋",
+      "category": "illustration",
+      "type": "sticker",
+      "w": 283,
+      "h": 251,
+      "styles": [
+        "冬日手绘",
+        "街角与出门"
+      ],
+      "props": {
+        "asset": "winter-05-outdoors-brown-walking-shoes"
+      },
+      "templates": [],
+      "collection": "冬日手绘"
+    },
+    "winter-05-outdoors-open-wet-umbrella": {
+      "id": "winter-05-outdoors-open-wet-umbrella",
+      "name": "撑开的雨伞",
+      "category": "illustration",
+      "type": "sticker",
+      "w": 302,
+      "h": 277,
+      "styles": [
+        "冬日手绘",
+        "街角与出门"
+      ],
+      "props": {
+        "asset": "winter-05-outdoors-open-wet-umbrella"
+      },
+      "templates": [],
+      "collection": "冬日手绘"
+    },
+    "winter-05-outdoors-greengrocer-handcart": {
+      "id": "winter-05-outdoors-greengrocer-handcart",
+      "name": "装卷心菜的小手推车",
+      "category": "illustration",
+      "type": "sticker",
+      "w": 319,
+      "h": 266,
+      "styles": [
+        "冬日手绘",
+        "街角与出门"
+      ],
+      "props": {
+        "asset": "winter-05-outdoors-greengrocer-handcart"
+      },
+      "templates": [],
+      "collection": "冬日手绘"
+    },
+    "winter-05-outdoors-scarf-wrapped-cup": {
+      "id": "winter-05-outdoors-scarf-wrapped-cup",
+      "name": "裹围巾纸杯",
+      "category": "illustration",
+      "type": "sticker",
+      "w": 244,
+      "h": 278,
+      "styles": [
+        "冬日手绘",
+        "街角与出门"
+      ],
+      "props": {
+        "asset": "winter-05-outdoors-scarf-wrapped-cup"
+      },
+      "templates": [],
+      "collection": "冬日手绘"
+    },
+    "winter-05-outdoors-cafe-window": {
+      "id": "winter-05-outdoors-cafe-window",
+      "name": "带短帘的咖啡店窗",
+      "category": "illustration",
+      "type": "sticker",
+      "w": 208,
+      "h": 290,
+      "styles": [
+        "冬日手绘",
+        "街角与出门"
+      ],
+      "props": {
+        "asset": "winter-05-outdoors-cafe-window"
+      },
+      "templates": [],
+      "collection": "冬日手绘"
+    },
+    "winter-05-outdoors-ceramic-address-plate": {
+      "id": "winter-05-outdoors-ceramic-address-plate",
+      "name": "蓝白空白门牌",
+      "category": "illustration",
+      "type": "sticker",
+      "w": 289,
+      "h": 176,
+      "styles": [
+        "冬日手绘",
+        "街角与出门"
+      ],
+      "props": {
+        "asset": "winter-05-outdoors-ceramic-address-plate"
+      },
+      "templates": [],
+      "collection": "冬日手绘"
+    },
+    "winter-05-outdoors-winter-seed-head": {
+      "id": "winter-05-outdoors-winter-seed-head",
+      "name": "冬日枯籽穗",
+      "category": "illustration",
+      "type": "sticker",
+      "w": 256,
+      "h": 283,
+      "styles": [
+        "冬日手绘",
+        "街角与出门"
+      ],
+      "props": {
+        "asset": "winter-05-outdoors-winter-seed-head"
+      },
+      "templates": [],
+      "collection": "冬日手绘"
+    },
+    "winter-05-outdoors-small-wooden-rowboat": {
+      "id": "winter-05-outdoors-small-wooden-rowboat",
+      "name": "带藤座的划艇",
+      "category": "illustration",
+      "type": "sticker",
+      "w": 290,
+      "h": 225,
+      "styles": [
+        "冬日手绘",
+        "街角与出门"
+      ],
+      "props": {
+        "asset": "winter-05-outdoors-small-wooden-rowboat"
+      },
+      "templates": [],
+      "collection": "冬日手绘"
+    },
+    "winter-06-stationery-oatmeal-masking-tape": {
+      "id": "winter-06-stationery-oatmeal-masking-tape",
+      "name": "燕麦色撕口纸胶带",
+      "category": "tape",
+      "type": "sticker",
+      "w": 278,
+      "h": 136,
+      "styles": [
+        "冬日手绘",
+        "手账边框与纸件"
+      ],
+      "props": {
+        "asset": "winter-06-stationery-oatmeal-masking-tape"
+      },
+      "templates": [],
+      "collection": "冬日手绘"
+    },
+    "winter-06-stationery-double-photo-frame": {
+      "id": "winter-06-stationery-double-photo-frame",
+      "name": "手绘双联照片框",
+      "category": "notes",
+      "type": "sticker",
+      "w": 281,
+      "h": 235,
+      "styles": [
+        "冬日手绘",
+        "手账边框与纸件"
+      ],
+      "props": {
+        "asset": "winter-06-stationery-double-photo-frame"
+      },
+      "templates": [],
+      "collection": "冬日手绘"
+    },
+    "winter-06-stationery-oval-scalloped-frame": {
+      "id": "winter-06-stationery-oval-scalloped-frame",
+      "name": "波浪边椭圆框",
+      "category": "notes",
+      "type": "sticker",
+      "w": 215,
+      "h": 299,
+      "styles": [
+        "冬日手绘",
+        "手账边框与纸件"
+      ],
+      "props": {
+        "asset": "winter-06-stationery-oval-scalloped-frame"
+      },
+      "templates": [],
+      "collection": "冬日手绘"
+    },
+    "winter-06-stationery-blank-perforated-ticket": {
+      "id": "winter-06-stationery-blank-perforated-ticket",
+      "name": "空白齿孔票根",
+      "category": "notes",
+      "type": "sticker",
+      "w": 276,
+      "h": 164,
+      "styles": [
+        "冬日手绘",
+        "手账边框与纸件"
+      ],
+      "props": {
+        "asset": "winter-06-stationery-blank-perforated-ticket"
+      },
+      "templates": [],
+      "collection": "冬日手绘"
+    },
+    "winter-06-stationery-dusty-blue-pushpin": {
+      "id": "winter-06-stationery-dusty-blue-pushpin",
+      "name": "雾蓝图钉",
+      "category": "notes",
+      "type": "sticker",
+      "w": 174,
+      "h": 239,
+      "styles": [
+        "冬日手绘",
+        "手账边框与纸件"
+      ],
+      "props": {
+        "asset": "winter-06-stationery-dusty-blue-pushpin"
+      },
+      "templates": [],
+      "collection": "冬日手绘"
+    },
+    "winter-06-stationery-spiral-paperclip": {
+      "id": "winter-06-stationery-spiral-paperclip",
+      "name": "螺旋回形针",
+      "category": "notes",
+      "type": "sticker",
+      "w": 190,
+      "h": 247,
+      "styles": [
+        "冬日手绘",
+        "手账边框与纸件"
+      ],
+      "props": {
+        "asset": "winter-06-stationery-spiral-paperclip"
+      },
+      "templates": [],
+      "collection": "冬日手绘"
+    },
+    "winter-06-stationery-silver-postcard-clip": {
+      "id": "winter-06-stationery-silver-postcard-clip",
+      "name": "银色便笺夹",
+      "category": "notes",
+      "type": "sticker",
+      "w": 250,
+      "h": 222,
+      "styles": [
+        "冬日手绘",
+        "手账边框与纸件"
+      ],
+      "props": {
+        "asset": "winter-06-stationery-silver-postcard-clip"
+      },
+      "templates": [],
+      "collection": "冬日手绘"
+    },
+    "winter-06-stationery-mustard-striped-tab": {
+      "id": "winter-06-stationery-mustard-striped-tab",
+      "name": "芥末色条纹页签",
+      "category": "notes",
+      "type": "sticker",
+      "w": 287,
+      "h": 131,
+      "styles": [
+        "冬日手绘",
+        "手账边框与纸件"
+      ],
+      "props": {
+        "asset": "winter-06-stationery-mustard-striped-tab"
+      },
+      "templates": [],
+      "collection": "冬日手绘"
+    },
+    "winter-06-stationery-red-cotton-bow": {
+      "id": "winter-06-stationery-red-cotton-bow",
+      "name": "红棉带长尾蝴蝶结",
+      "category": "notes",
+      "type": "sticker",
+      "w": 282,
+      "h": 281,
+      "styles": [
+        "冬日手绘",
+        "手账边框与纸件"
+      ],
+      "props": {
+        "asset": "winter-06-stationery-red-cotton-bow"
+      },
+      "templates": [],
+      "collection": "冬日手绘"
+    },
+    "winter-06-stationery-deckled-label": {
+      "id": "winter-06-stationery-deckled-label",
+      "name": "毛边空白标签",
+      "category": "notes",
+      "type": "sticker",
+      "w": 286,
+      "h": 222,
+      "styles": [
+        "冬日手绘",
+        "手账边框与纸件"
+      ],
+      "props": {
+        "asset": "winter-06-stationery-deckled-label"
+      },
+      "templates": [],
+      "collection": "冬日手绘"
+    },
+    "winter-06-stationery-leaf-wax-seal": {
+      "id": "winter-06-stationery-leaf-wax-seal",
+      "name": "叶纹火漆印",
+      "category": "notes",
+      "type": "sticker",
+      "w": 252,
+      "h": 251,
+      "styles": [
+        "冬日手绘",
+        "手账边框与纸件"
+      ],
+      "props": {
+        "asset": "winter-06-stationery-leaf-wax-seal"
+      },
+      "templates": [],
+      "collection": "冬日手绘"
+    },
+    "winter-06-stationery-folded-ruled-slip": {
+      "id": "winter-06-stationery-folded-ruled-slip",
+      "name": "折角横线便笺",
+      "category": "notes",
+      "type": "sticker",
+      "w": 278,
+      "h": 247,
+      "styles": [
+        "冬日手绘",
+        "手账边框与纸件"
+      ],
+      "props": {
+        "asset": "winter-06-stationery-folded-ruled-slip"
+      },
+      "templates": [],
+      "collection": "冬日手绘"
+    },
+    "winter-06-stationery-penciled-curved-arrow": {
+      "id": "winter-06-stationery-penciled-curved-arrow",
+      "name": "手绘弯箭头",
+      "category": "notes",
+      "type": "sticker",
+      "w": 266,
+      "h": 121,
+      "styles": [
+        "冬日手绘",
+        "手账边框与纸件"
+      ],
+      "props": {
+        "asset": "winter-06-stationery-penciled-curved-arrow"
+      },
+      "templates": [],
+      "collection": "冬日手绘"
+    },
+    "winter-06-stationery-graphite-sparkles": {
+      "id": "winter-06-stationery-graphite-sparkles",
+      "name": "铅笔小星芒",
+      "category": "notes",
+      "type": "sticker",
+      "w": 183,
+      "h": 188,
+      "styles": [
+        "冬日手绘",
+        "手账边框与纸件"
+      ],
+      "props": {
+        "asset": "winter-06-stationery-graphite-sparkles"
+      },
+      "templates": [],
+      "collection": "冬日手绘"
+    },
+    "winter-06-stationery-pencil-wavy-underline": {
+      "id": "winter-06-stationery-pencil-wavy-underline",
+      "name": "铅笔波浪线",
+      "category": "notes",
+      "type": "sticker",
+      "w": 281,
+      "h": 49,
+      "styles": [
+        "冬日手绘",
+        "手账边框与纸件"
+      ],
+      "props": {
+        "asset": "winter-06-stationery-pencil-wavy-underline"
+      },
+      "templates": [],
+      "collection": "冬日手绘"
+    },
+    "winter-06-stationery-wine-sketch-ellipse": {
+      "id": "winter-06-stationery-wine-sketch-ellipse",
+      "name": "酒红手绘圈线",
+      "category": "notes",
+      "type": "sticker",
+      "w": 288,
+      "h": 161,
+      "styles": [
+        "冬日手绘",
+        "手账边框与纸件"
+      ],
+      "props": {
+        "asset": "winter-06-stationery-wine-sketch-ellipse"
+      },
+      "templates": [],
+      "collection": "冬日手绘"
+    },
+    "winter-07-little_stories-woman-paper-bag": {
+      "id": "winter-07-little_stories-woman-paper-bag",
+      "name": "抱纸包花束的长外套人物",
+      "category": "illustration",
+      "type": "sticker",
+      "w": 208,
+      "h": 325,
+      "styles": [
+        "冬日手绘",
+        "人物与小动物"
+      ],
+      "props": {
+        "asset": "winter-07-little_stories-woman-paper-bag"
+      },
+      "templates": [],
+      "collection": "冬日手绘"
+    },
+    "winter-07-little_stories-calico-cat-and-thread": {
+      "id": "winter-07-little_stories-calico-cat-and-thread",
+      "name": "拨线的三花猫",
+      "category": "illustration",
+      "type": "sticker",
+      "w": 207,
+      "h": 313,
+      "styles": [
+        "冬日手绘",
+        "人物与小动物"
+      ],
+      "props": {
+        "asset": "winter-07-little_stories-calico-cat-and-thread"
+      },
+      "templates": [],
+      "collection": "冬日手绘"
+    },
+    "winter-07-little_stories-child-with-gifts": {
+      "id": "winter-07-little_stories-child-with-gifts",
+      "name": "抱礼盒的冬装小孩",
+      "category": "illustration",
+      "type": "sticker",
+      "w": 227,
+      "h": 289,
+      "styles": [
+        "冬日手绘",
+        "人物与小动物"
+      ],
+      "props": {
+        "asset": "winter-07-little_stories-child-with-gifts"
+      },
+      "templates": [],
+      "collection": "冬日手绘"
+    },
+    "winter-07-little_stories-sleeping-tabby": {
+      "id": "winter-07-little_stories-sleeping-tabby",
+      "name": "在针织垫上睡觉的虎斑猫",
+      "category": "illustration",
+      "type": "sticker",
+      "w": 304,
+      "h": 196,
+      "styles": [
+        "冬日手绘",
+        "人物与小动物"
+      ],
+      "props": {
+        "asset": "winter-07-little_stories-sleeping-tabby"
+      },
+      "templates": [],
+      "collection": "冬日手绘"
+    },
+    "winter-07-little_stories-reader-on-bench": {
+      "id": "winter-07-little_stories-reader-on-bench",
+      "name": "坐在长椅上读报的人",
+      "category": "illustration",
+      "type": "sticker",
+      "w": 296,
+      "h": 305,
+      "styles": [
+        "冬日手绘",
+        "人物与小动物"
+      ],
+      "props": {
+        "asset": "winter-07-little_stories-reader-on-bench"
+      },
+      "templates": [],
+      "collection": "冬日手绘"
+    },
+    "winter-07-little_stories-sparrow-on-berry-branch": {
+      "id": "winter-07-little_stories-sparrow-on-berry-branch",
+      "name": "红果枝上的麻雀",
+      "category": "illustration",
+      "type": "sticker",
+      "w": 300,
+      "h": 235,
+      "styles": [
+        "冬日手绘",
+        "人物与小动物"
+      ],
+      "props": {
+        "asset": "winter-07-little_stories-sparrow-on-berry-branch"
+      },
+      "templates": [],
+      "collection": "冬日手绘"
+    },
+    "winter-07-little_stories-woman-watering-plant": {
+      "id": "winter-07-little_stories-woman-watering-plant",
+      "name": "给盆栽浇水的人物",
+      "category": "illustration",
+      "type": "sticker",
+      "w": 282,
+      "h": 310,
+      "styles": [
+        "冬日手绘",
+        "人物与小动物"
+      ],
+      "props": {
+        "asset": "winter-07-little_stories-woman-watering-plant"
+      },
+      "templates": [],
+      "collection": "冬日手绘"
+    },
+    "winter-07-little_stories-sleeping-dog-sweater": {
+      "id": "winter-07-little_stories-sleeping-dog-sweater",
+      "name": "毛衣下睡着的小狗",
+      "category": "illustration",
+      "type": "sticker",
+      "w": 318,
+      "h": 203,
+      "styles": [
+        "冬日手绘",
+        "人物与小动物"
+      ],
+      "props": {
+        "asset": "winter-07-little_stories-sleeping-dog-sweater"
+      },
+      "templates": [],
+      "collection": "冬日手绘"
+    },
+    "winter-07-little_stories-person-with-red-umbrella": {
+      "id": "winter-07-little_stories-person-with-red-umbrella",
+      "name": "撑酒红伞的背影",
+      "category": "illustration",
+      "type": "sticker",
+      "w": 255,
+      "h": 319,
+      "styles": [
+        "冬日手绘",
+        "人物与小动物"
+      ],
+      "props": {
+        "asset": "winter-07-little_stories-person-with-red-umbrella"
+      },
+      "templates": [],
+      "collection": "冬日手绘"
+    },
+    "winter-07-little_stories-mice-with-walnut": {
+      "id": "winter-07-little_stories-mice-with-walnut",
+      "name": "搬核桃的小田鼠",
+      "category": "illustration",
+      "type": "sticker",
+      "w": 301,
+      "h": 174,
+      "styles": [
+        "冬日手绘",
+        "人物与小动物"
+      ],
+      "props": {
+        "asset": "winter-07-little_stories-mice-with-walnut"
+      },
+      "templates": [],
+      "collection": "冬日手绘"
+    },
+    "winter-07-little_stories-florist-with-stems": {
+      "id": "winter-07-little_stories-florist-with-stems",
+      "name": "抱一束花茎的花匠",
+      "category": "illustration",
+      "type": "sticker",
+      "w": 249,
+      "h": 312,
+      "styles": [
+        "冬日手绘",
+        "人物与小动物"
+      ],
+      "props": {
+        "asset": "winter-07-little_stories-florist-with-stems"
+      },
+      "templates": [],
+      "collection": "冬日手绘"
+    },
+    "winter-07-little_stories-swallow-on-bowl": {
+      "id": "winter-07-little_stories-swallow-on-bowl",
+      "name": "瓷碗边上的燕子",
+      "category": "illustration",
+      "type": "sticker",
+      "w": 264,
+      "h": 237,
+      "styles": [
+        "冬日手绘",
+        "人物与小动物"
+      ],
+      "props": {
+        "asset": "winter-07-little_stories-swallow-on-bowl"
+      },
+      "templates": [],
+      "collection": "冬日手绘"
+    },
+    "winter-07-little_stories-snowy-scarf-dog": {
+      "id": "winter-07-little_stories-snowy-scarf-dog",
+      "name": "戴蓝围巾的雪地小狗",
+      "category": "illustration",
+      "type": "sticker",
+      "w": 282,
+      "h": 316,
+      "styles": [
+        "冬日手绘",
+        "人物与小动物"
+      ],
+      "props": {
+        "asset": "winter-07-little_stories-snowy-scarf-dog"
+      },
+      "templates": [],
+      "collection": "冬日手绘"
+    },
+    "winter-07-little_stories-cardigan-and-kettle": {
+      "id": "winter-07-little_stories-cardigan-and-kettle",
+      "name": "炉边煮水的人物",
+      "category": "notes",
+      "type": "sticker",
+      "w": 244,
+      "h": 318,
+      "styles": [
+        "冬日手绘",
+        "人物与小动物"
+      ],
+      "props": {
+        "asset": "winter-07-little_stories-cardigan-and-kettle"
+      },
+      "templates": [],
+      "collection": "冬日手绘"
+    },
+    "winter-07-little_stories-squirrel-with-hazelnut": {
+      "id": "winter-07-little_stories-squirrel-with-hazelnut",
+      "name": "抱榛子的红松鼠",
+      "category": "illustration",
+      "type": "sticker",
+      "w": 290,
+      "h": 247,
+      "styles": [
+        "冬日手绘",
+        "人物与小动物"
+      ],
+      "props": {
+        "asset": "winter-07-little_stories-squirrel-with-hazelnut"
+      },
+      "templates": [],
+      "collection": "冬日手绘"
+    },
+    "winter-07-little_stories-beret-book-reader": {
+      "id": "winter-07-little_stories-beret-book-reader",
+      "name": "旧书店橱窗前的读者",
+      "category": "illustration",
+      "type": "sticker",
+      "w": 290,
+      "h": 319,
+      "styles": [
+        "冬日手绘",
+        "人物与小动物"
+      ],
+      "props": {
+        "asset": "winter-07-little_stories-beret-book-reader"
+      },
+      "templates": [],
+      "collection": "冬日手绘"
+    },
+    "winter-08-baskets_and_botanicals-gray-apple-basket": {
+      "id": "winter-08-baskets_and_botanicals-gray-apple-basket",
+      "name": "放两只苹果的灰藤篮",
+      "category": "illustration",
+      "type": "sticker",
+      "w": 308,
+      "h": 311,
+      "styles": [
+        "冬日手绘",
+        "编织与枝叶"
+      ],
+      "props": {
+        "asset": "winter-08-baskets_and_botanicals-gray-apple-basket"
+      },
+      "templates": [],
+      "collection": "冬日手绘"
+    },
+    "winter-08-baskets_and_botanicals-linen-bread-basket": {
+      "id": "winter-08-baskets_and_botanicals-linen-bread-basket",
+      "name": "亚麻衬布面包篮",
+      "category": "illustration",
+      "type": "sticker",
+      "w": 310,
+      "h": 203,
+      "styles": [
+        "冬日手绘",
+        "编织与枝叶"
+      ],
+      "props": {
+        "asset": "winter-08-baskets_and_botanicals-linen-bread-basket"
+      },
+      "templates": [],
+      "collection": "冬日手绘"
+    },
+    "winter-08-baskets_and_botanicals-round-rush-basket": {
+      "id": "winter-08-baskets_and_botanicals-round-rush-basket",
+      "name": "拱把圆编篮",
+      "category": "illustration",
+      "type": "sticker",
+      "w": 287,
+      "h": 319,
+      "styles": [
+        "冬日手绘",
+        "编织与枝叶"
+      ],
+      "props": {
+        "asset": "winter-08-baskets_and_botanicals-round-rush-basket"
+      },
+      "templates": [],
+      "collection": "冬日手绘"
+    },
+    "winter-08-baskets_and_botanicals-plaid-canvas-tote": {
+      "id": "winter-08-baskets_and_botanicals-plaid-canvas-tote",
+      "name": "格纹帆布手提包",
+      "category": "illustration",
+      "type": "sticker",
+      "w": 249,
+      "h": 305,
+      "styles": [
+        "冬日手绘",
+        "编织与枝叶"
+      ],
+      "props": {
+        "asset": "winter-08-baskets_and_botanicals-plaid-canvas-tote"
+      },
+      "templates": [],
+      "collection": "冬日手绘"
+    },
+    "winter-08-baskets_and_botanicals-pumpkin-seed-tin": {
+      "id": "winter-08-baskets_and_botanicals-pumpkin-seed-tin",
+      "name": "装南瓜籽的小铁罐",
+      "category": "illustration",
+      "type": "sticker",
+      "w": 277,
+      "h": 272,
+      "styles": [
+        "冬日手绘",
+        "编织与枝叶"
+      ],
+      "props": {
+        "asset": "winter-08-baskets_and_botanicals-pumpkin-seed-tin"
+      },
+      "templates": [],
+      "collection": "冬日手绘"
+    },
+    "winter-08-baskets_and_botanicals-gardener-shears": {
+      "id": "winter-08-baskets_and_botanicals-gardener-shears",
+      "name": "手持园艺剪",
+      "category": "illustration",
+      "type": "sticker",
+      "w": 249,
+      "h": 296,
+      "styles": [
+        "冬日手绘",
+        "编织与枝叶"
+      ],
+      "props": {
+        "asset": "winter-08-baskets_and_botanicals-gardener-shears"
+      },
+      "templates": [],
+      "collection": "冬日手绘"
+    },
+    "winter-08-baskets_and_botanicals-dried-hydrangea": {
+      "id": "winter-08-baskets_and_botanicals-dried-hydrangea",
+      "name": "干绣球花枝",
+      "category": "illustration",
+      "type": "sticker",
+      "w": 279,
+      "h": 307,
+      "styles": [
+        "冬日手绘",
+        "编织与枝叶"
+      ],
+      "props": {
+        "asset": "winter-08-baskets_and_botanicals-dried-hydrangea"
+      },
+      "templates": [],
+      "collection": "冬日手绘"
+    },
+    "winter-08-baskets_and_botanicals-little-fern": {
+      "id": "winter-08-baskets_and_botanicals-little-fern",
+      "name": "细叶蕨枝",
+      "category": "illustration",
+      "type": "sticker",
+      "w": 260,
+      "h": 289,
+      "styles": [
+        "冬日手绘",
+        "编织与枝叶"
+      ],
+      "props": {
+        "asset": "winter-08-baskets_and_botanicals-little-fern"
+      },
+      "templates": [],
+      "collection": "冬日手绘"
+    },
+    "winter-08-baskets_and_botanicals-pinecone-basket": {
+      "id": "winter-08-baskets_and_botanicals-pinecone-basket",
+      "name": "松果编篮",
+      "category": "illustration",
+      "type": "sticker",
+      "w": 296,
+      "h": 280,
+      "styles": [
+        "冬日手绘",
+        "编织与枝叶"
+      ],
+      "props": {
+        "asset": "winter-08-baskets_and_botanicals-pinecone-basket"
+      },
+      "templates": [],
+      "collection": "冬日手绘"
+    },
+    "winter-08-baskets_and_botanicals-rosehip-vase": {
+      "id": "winter-08-baskets_and_botanicals-rosehip-vase",
+      "name": "红蔷薇果小花瓶",
+      "category": "illustration",
+      "type": "sticker",
+      "w": 235,
+      "h": 310,
+      "styles": [
+        "冬日手绘",
+        "编织与枝叶"
+      ],
+      "props": {
+        "asset": "winter-08-baskets_and_botanicals-rosehip-vase"
+      },
+      "templates": [],
+      "collection": "冬日手绘"
+    },
+    "winter-08-baskets_and_botanicals-hanging-ivy-basket": {
+      "id": "winter-08-baskets_and_botanicals-hanging-ivy-basket",
+      "name": "垂藤吊篮",
+      "category": "illustration",
+      "type": "sticker",
+      "w": 315,
+      "h": 325,
+      "styles": [
+        "冬日手绘",
+        "编织与枝叶"
+      ],
+      "props": {
+        "asset": "winter-08-baskets_and_botanicals-hanging-ivy-basket"
+      },
+      "templates": [],
+      "collection": "冬日手绘"
+    },
+    "winter-08-baskets_and_botanicals-mandarin-basket": {
+      "id": "winter-08-baskets_and_botanicals-mandarin-basket",
+      "name": "装橘子的圆篮",
+      "category": "illustration",
+      "type": "sticker",
+      "w": 287,
+      "h": 275,
+      "styles": [
+        "冬日手绘",
+        "编织与枝叶"
+      ],
+      "props": {
+        "asset": "winter-08-baskets_and_botanicals-mandarin-basket"
+      },
+      "templates": [],
+      "collection": "冬日手绘"
+    },
+    "winter-08-baskets_and_botanicals-dried-pod-bundle": {
+      "id": "winter-08-baskets_and_botanicals-dried-pod-bundle",
+      "name": "束起的干豆荚",
+      "category": "illustration",
+      "type": "sticker",
+      "w": 209,
+      "h": 301,
+      "styles": [
+        "冬日手绘",
+        "编织与枝叶"
+      ],
+      "props": {
+        "asset": "winter-08-baskets_and_botanicals-dried-pod-bundle"
+      },
+      "templates": [],
+      "collection": "冬日手绘"
+    },
+    "winter-08-baskets_and_botanicals-silver-sage-sprig": {
+      "id": "winter-08-baskets_and_botanicals-silver-sage-sprig",
+      "name": "银灰鼠尾草枝",
+      "category": "illustration",
+      "type": "sticker",
+      "w": 317,
+      "h": 282,
+      "styles": [
+        "冬日手绘",
+        "编织与枝叶"
+      ],
+      "props": {
+        "asset": "winter-08-baskets_and_botanicals-silver-sage-sprig"
+      },
+      "templates": [],
+      "collection": "冬日手绘"
+    },
+    "winter-08-baskets_and_botanicals-rowan-berry-branch": {
+      "id": "winter-08-baskets_and_botanicals-rowan-berry-branch",
+      "name": "花楸红果枝",
+      "category": "illustration",
+      "type": "sticker",
+      "w": 285,
+      "h": 261,
+      "styles": [
+        "冬日手绘",
+        "编织与枝叶"
+      ],
+      "props": {
+        "asset": "winter-08-baskets_and_botanicals-rowan-berry-branch"
+      },
+      "templates": [],
+      "collection": "冬日手绘"
+    },
+    "winter-08-baskets_and_botanicals-tied-fir-bundle": {
+      "id": "winter-08-baskets_and_botanicals-tied-fir-bundle",
+      "name": "系环冷杉枝束",
+      "category": "illustration",
+      "type": "sticker",
+      "w": 277,
+      "h": 294,
+      "styles": [
+        "冬日手绘",
+        "编织与枝叶"
+      ],
+      "props": {
+        "asset": "winter-08-baskets_and_botanicals-tied-fir-bundle"
+      },
+      "templates": [],
+      "collection": "冬日手绘"
     }
   },
   "templates": [
@@ -15562,6 +19263,27 @@
         "text": {},
         "covers": {}
       }
+    },
+    {
+      "id": "blank-paper",
+      "name": "空白手账",
+      "description": "一张可以自由排版的象牙手工纸",
+      "width": 1086,
+      "height": 1448,
+      "backgroundAsset": "background-warm",
+      "background": {
+        "asset": "paper",
+        "color": "#f2eadf",
+        "variant": "warm",
+        "holes": false
+      },
+      "layers": [],
+      "preview": {
+        "photos": {},
+        "text": {},
+        "covers": {}
+      },
+      "styles": []
     }
   ],
   "styles": [
@@ -15575,6 +19297,17 @@
     "实验拼贴",
     "韩系童趣",
     "深色手账",
-    "极简线稿"
+    "极简线稿",
+    "冬日手绘",
+    "原图拆分 · 01",
+    "原图拆分 · 02",
+    "咖啡与点心",
+    "冬日衣橱",
+    "冬日节庆",
+    "老房子里的物件",
+    "街角与出门",
+    "手账边框与纸件",
+    "人物与小动物",
+    "编织与枝叶"
   ]
 }

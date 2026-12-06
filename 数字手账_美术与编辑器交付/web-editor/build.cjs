@@ -27,14 +27,14 @@ const css = ['brush','caveat'].reduce((style,name) => {
 },read('style.css'));
 const license = read('字体授权-OFL.txt') + '\n\n' + read('Caveat-OFL.txt');
 const html = read('journal.html')
-  .replace('<link rel="stylesheet" href="style.css">',() => '<style>\n' + css + '\n</style>')
+  .replace(/<link rel="stylesheet" href="style\.css(?:\?[^"\s]*)?">/,() => '<style>\n' + css + '\n</style>')
   .replace('<link rel="stylesheet" href="journal-collab.css">',() => '<style>\n' + read('journal-collab.css') + '\n</style>')
   .replace(/<script src="preset\.js(?:\?[^"\s]*)?"><\/script>/,() => '<script>\n' + script(offline) + '\n</script>')
   .replace('<script src="models.js?v=collaboration"></script>',() => '<script>\n' + read('models.js') + '\n</script>')
   .replace('<script src="gestures.js"></script>',() => '<script>\n' + read('gestures.js') + '\n</script>')
   .replace('<script src="journal-store.js?v=collaboration"></script>',() => '<script>\n' + read('journal-store.js') + '\n</script>')
   .replace(/  <script src="(?:journal-operations|journal-collab|journal-collab-ui|vendor\/qrcode-generator\.min)\.js"><\/script>\r?\n/g,'')
-  .replace('<script src="editor.js?v=collaboration"></script>',() => '<script>\n' + read('editor.js') + '\n</script>')
+  .replace(/<script src="editor\.js(?:\?[^"\s]*)?"><\/script>/,() => '<script>\n' + read('editor.js') + '\n</script>')
   .replace('</body>','<script type="text/plain" id="font-license">\n' + license + '\n</script>\n</body>');
 const output = process.argv.slice(2).find(argument => argument !== '--compact') ?? 'journal-studio.html';
 fs.writeFileSync(path.resolve(output),html);

@@ -8,16 +8,6 @@ const { createHash, randomBytes, scrypt, timingSafeEqual } = require('node:crypt
 const { promisify } = require('node:util');
 const hashPassword = promisify(scrypt);
 const token = () => randomBytes(32).toString('hex');
-const inviteAlphabet = '0123456789ABCDEFGHJKMNPQRSTVWXYZ';
-const inviteCode = () => {
-  let value = BigInt('0x' + randomBytes(10).toString('hex'));
-  let code = '';
-  for (let index = 0; index < 16; index++) {
-    code = inviteAlphabet[Number(value & 31n)] + code;
-    value >>= 5n;
-  }
-  return code;
-};
 const digest = value => createHash('sha256').update(value).digest('hex');
 const clean = (value, length) => typeof value === 'string' ? value.trim().slice(0, length) : '';
 const loginName = value => clean(value, 254).toLowerCase();
@@ -67,14 +57,26 @@ function createCollaboration({ directory, editor, siteOrigin, trustLocalProxy })
       id TEXT PRIMARY KEY, owner TEXT NOT NULL REFERENCES accounts, guest TEXT REFERENCES accounts,
       metadata TEXT NOT NULL, snapshot TEXT NOT NULL, versions TEXT NOT NULL DEFAULT '{}', rev INTEGER NOT NULL DEFAULT 0
     );
-    BEGIN IMMEDIATE;
     CREATE TABLE IF NOT EXISTS account_invites (
       hash TEXT PRIMARY KEY, book TEXT NOT NULL UNIQUE REFERENCES books,
       recipient TEXT NOT NULL REFERENCES accounts, expires INTEGER NOT NULL
     );
-    -- Previously issued links have no recipient to verify.
-    DROP TABLE IF EXISTS invites;
-    COMMIT;
+    CREATE TABLE IF NOT EXISTS contacts (
+      account TEXT NOT NULL REFERENCES accounts, contact TEXT NOT NULL REFERENCES accounts,
+      created TEXT NOT NULL, PRIMARY KEY(account, contact), CHECK(account <> contact)
+    );
+    CREATE TABLE IF NOT EXISTS account_preferences (
+      account TEXT PRIMARY KEY REFERENCES accounts,
+      default_contact TEXT REFERENCES accounts
+    );
+    CREATE TABLE IF NOT EXISTS mailbox_invitations (
+      id TEXT PRIMARY KEY, book TEXT NOT NULL REFERENCES books,
+      inviter TEXT NOT NULL REFERENCES accounts, recipient TEXT NOT NULL REFERENCES accounts,
+      state TEXT NOT NULL CHECK(state IN ('pending','accepted','declined','cancelled')),
+      created TEXT NOT NULL, updated TEXT NOT NULL
+    );
+    CREATE INDEX IF NOT EXISTS mailbox_received ON mailbox_invitations(recipient, state, updated);
+    CREATE INDEX IF NOT EXISTS mailbox_sent ON mailbox_invitations(inviter, state, updated);
     CREATE TABLE IF NOT EXISTS changes (
       book TEXT NOT NULL REFERENCES books, account TEXT NOT NULL REFERENCES accounts, id TEXT NOT NULL, rev INTEGER NOT NULL,
       PRIMARY KEY (book, account, id)
@@ -97,8 +99,29 @@ function createCollaboration({ directory, editor, siteOrigin, trustLocalProxy })
     }
   }
 
+  transaction(() => {
+    const now = new Date().toISOString();
+    for (const book of sql('SELECT owner, guest, metadata FROM books WHERE guest IS NOT NULL').all()) {
+      const created = JSON.parse(book.metadata).createdAt || now;
+      sql('INSERT OR IGNORE INTO contacts (account, contact, created) VALUES (?, ?, ?)').run(book.owner, book.guest, created);
+      sql('INSERT OR IGNORE INTO contacts (account, contact, created) VALUES (?, ?, ?)').run(book.guest, book.owner, created);
+      sql('INSERT OR IGNORE INTO account_preferences (account, default_contact) VALUES (?, ?)').run(book.owner, book.guest);
+      sql('INSERT OR IGNORE INTO account_preferences (account, default_contact) VALUES (?, ?)').run(book.guest, book.owner);
+    }
+    for (const invite of sql('SELECT * FROM account_invites').all()) {
+      const book = sql('SELECT owner, guest FROM books WHERE id = ?').get(invite.book);
+      if (book && !book.guest && invite.expires > Date.now()) {
+        const created = new Date().toISOString();
+        sql("INSERT OR IGNORE INTO mailbox_invitations (id, book, inviter, recipient, state, created, updated) VALUES (?, ?, ?, ?, 'pending', ?, ?)")
+          .run(randomBytes(16).toString('hex'),invite.book,book.owner,invite.recipient,created,created);
+      }
+    }
+    db.exec('DROP TABLE IF EXISTS account_invites');
+  });
+
   const rooms = new Map();
   const attempts = new Map();
+  const accountStreams = new Map();
   const publicUser = account => ({id: account.id, name: account.name});
   const bookRow = id => sql('SELECT * FROM books WHERE id = ?').get(id);
   const meta = book => ({...JSON.parse(book.metadata), shared: true, owner: book.owner, guest: book.guest});
@@ -158,6 +181,9 @@ function createCollaboration({ directory, editor, siteOrigin, trustLocalProxy })
       expire(room);
       for (const peer of room.peers.values()) peer.response?.write(': keepalive\n\n');
       if (!room.peers.size && !room.leases.size) rooms.delete(id);
+    }
+    for (const streams of accountStreams.values()) {
+      for (const stream of streams) stream.response.write(': keepalive\n\n');
     }
     for (const [key, value] of attempts) if (value.until <= Date.now()) attempts.delete(key);
     sql('DELETE FROM sessions WHERE expires <= ?').run(Date.now());
@@ -237,14 +263,19 @@ function createCollaboration({ directory, editor, siteOrigin, trustLocalProxy })
     catch (error) { return reject(422, error.message); }
   }
 
-  function invite(raw, account) {
-    const code = /^[a-f0-9]{64}$/i.test(raw || '') ? raw.toLowerCase() : (raw || '').toUpperCase();
-    if (!/^(?:[a-f0-9]{64}|[0-9ABCDEFGHJKMNPQRSTVWXYZ]{16})$/.test(code)) reject(410, '邀请码无效，请联系对方重新生成');
-    const hash = digest(code);
-    const row = sql('SELECT * FROM account_invites WHERE hash = ?').get(hash);
-    if (!row || row.expires <= Date.now()) reject(410, '邀请已过期或已收回，请联系对方重新发送');
-    if (row.recipient !== account.id) reject(403, '这份邀请仅向指定账户开放，请切换到受邀账户', 'wrong_recipient');
-    return row;
+  function broadcastMailbox(account, message) {
+    for (const stream of accountStreams.get(account) ?? []) event(stream.response, message);
+  }
+
+  function removeAccountStreams(hash) {
+    for (const [account, streams] of accountStreams) {
+      for (const stream of streams) {
+        if (stream.hash !== hash) continue;
+        streams.delete(stream);
+        stream.response.end();
+      }
+      if (!streams.size) accountStreams.delete(account);
+    }
   }
 
   function activePeer(room, account, client) {
@@ -337,10 +368,79 @@ function createCollaboration({ directory, editor, siteOrigin, trustLocalProxy })
     if (suffix === 'logout' && method === 'POST') {
       sql('DELETE FROM sessions WHERE hash = ?').run(account.hash);
       for (const room of rooms.values()) evict(room, user => user.hash === account.hash);
+      removeAccountStreams(account.hash);
       return {};
     }
     if (suffix === 'books' && method === 'GET') {
       return sql('SELECT id, owner, guest, metadata FROM books WHERE owner = ? OR guest = ?').all(account.id, account.id).map(meta);
+    }
+    if (suffix === 'mailbox' && method === 'GET') {
+      return sql("SELECT invitation.id, invitation.book, invitation.inviter, inviter.name AS inviterName, invitation.recipient, recipient.name AS recipientName, invitation.state, invitation.created, invitation.updated, json_extract(books.metadata,'$.title') AS title FROM mailbox_invitations invitation JOIN accounts inviter ON inviter.id = invitation.inviter JOIN accounts recipient ON recipient.id = invitation.recipient JOIN books ON books.id = invitation.book WHERE invitation.inviter = ? OR invitation.recipient = ? ORDER BY invitation.updated DESC LIMIT 100")
+        .all(account.id, account.id);
+    }
+    if (suffix === 'mailbox/events' && method === 'GET') {
+      const streams = accountStreams.get(account.id) ?? new Set();
+      const stream = {account:account.id, hash:account.hash, response};
+      streams.add(stream);
+      accountStreams.set(account.id, streams);
+      response.writeHead(200, {'Content-Type':'text/event-stream; charset=utf-8', 'Cache-Control':'no-cache, no-transform',
+        'X-Accel-Buffering':'no'});
+      response.on('close', () => {
+        streams.delete(stream);
+        if (!streams.size) accountStreams.delete(account.id);
+      });
+      const count = sql("SELECT count(*) AS count FROM mailbox_invitations WHERE recipient = ? AND state = 'pending'").get(account.id).count;
+      event(response, {type:'mailbox', pending:count});
+      return;
+    }
+    if (suffix === 'contacts' && method === 'GET') {
+      const contacts = sql('SELECT a.id, a.name, c.created FROM contacts c JOIN accounts a ON a.id = c.contact WHERE c.account = ? ORDER BY c.created, a.name').all(account.id);
+      const preference = sql('SELECT default_contact FROM account_preferences WHERE account = ?').get(account.id);
+      return {contacts, defaultContact:preference ? preference.default_contact : contacts[0]?.id ?? null};
+    }
+    if (suffix === 'contacts/default' && method === 'POST') {
+      const id = body.contactId === null ? null : clean(body.contactId, 32);
+      if (id && !sql('SELECT 1 FROM contacts WHERE account = ? AND contact = ?').get(account.id, id)) {
+        reject(403, '这个账户还不是你的共创伙伴');
+      }
+      sql('INSERT INTO account_preferences (account, default_contact) VALUES (?, ?) ON CONFLICT(account) DO UPDATE SET default_contact = excluded.default_contact')
+        .run(account.id, id);
+      return {defaultContact:id};
+    }
+    const mailboxMatch = /^mailbox\/([a-f0-9]{32})\/(accept|decline|cancel)$/.exec(suffix);
+    if (mailboxMatch && method === 'POST') {
+      const [, inviteId, action] = mailboxMatch;
+      const invitation = sql('SELECT * FROM mailbox_invitations WHERE id = ?').get(inviteId);
+      if (!invitation) reject(404, '信件已不存在');
+      const allowed = action === 'cancel' ? invitation.inviter === account.id : invitation.recipient === account.id;
+      if (!allowed) reject(404, '找不到这封信');
+      if (invitation.state !== 'pending') reject(409, '这封信已经处理过了');
+      const state = action === 'accept' ? 'accepted' : action === 'decline' ? 'declined' : 'cancelled';
+      const book = bookRow(invitation.book);
+      transaction(() => {
+        if (action === 'accept') {
+          if (book.owner === account.id) reject(409, '不能接受自己发出的邀请');
+          if (book.guest) reject(409, '这篇手账已经有两位创作者');
+          sql('UPDATE books SET guest = ? WHERE id = ?').run(account.id, book.id);
+          const created = new Date().toISOString();
+          sql('INSERT OR IGNORE INTO contacts (account, contact, created) VALUES (?, ?, ?)').run(book.owner, account.id, created);
+          sql('INSERT OR IGNORE INTO contacts (account, contact, created) VALUES (?, ?, ?)').run(account.id, book.owner, created);
+          sql('INSERT OR IGNORE INTO account_preferences (account, default_contact) VALUES (?, ?)').run(book.owner, account.id);
+          sql('INSERT OR IGNORE INTO account_preferences (account, default_contact) VALUES (?, ?)').run(account.id, book.owner);
+        }
+        sql('UPDATE mailbox_invitations SET state = ?, updated = ? WHERE id = ? AND state = ?')
+          .run(state, new Date().toISOString(), inviteId, 'pending');
+      });
+      const notice = {type:'invitation', id:inviteId, book:book.id, title:meta(book).title, state,
+        inviter:publicUser(sql('SELECT id, name FROM accounts WHERE id = ?').get(invitation.inviter)),
+        recipient:publicUser(sql('SELECT id, name FROM accounts WHERE id = ?').get(invitation.recipient))};
+      broadcastMailbox(invitation.inviter, notice);
+      broadcastMailbox(invitation.recipient, notice);
+      if (action === 'accept') {
+        membership(bookRow(book.id));
+        return {book:book.id};
+      }
+      return {state};
     }
     if (suffix === 'share' && method === 'POST') {
       const id = body.metadata?.id;
@@ -356,27 +456,6 @@ function createCollaboration({ directory, editor, siteOrigin, trustLocalProxy })
         .run(id, account.id, JSON.stringify(metadata), JSON.stringify(project));
       return meta(bookRow(id));
     }
-    const inviteMatch = /^invitations\/((?:[a-f0-9]{64}|[0-9ABCDEFGHJKMNPQRSTVWXYZ]{16}))$/i.exec(suffix);
-    if (inviteMatch && (method === 'GET' || method === 'POST')) {
-      if (method === 'GET') {
-        const invitation = invite(inviteMatch[1], account);
-        const book = bookRow(invitation.book);
-        return {title: meta(book).title, owner: sql('SELECT name FROM accounts WHERE id = ?').get(book.owner).name,
-          expires: invitation.expires};
-      }
-      const id = transaction(() => {
-        const invitation = invite(inviteMatch[1], account);
-        const book = bookRow(invitation.book);
-        if (book.guest) reject(409, '这篇手账已有两位创作者');
-        sql('UPDATE books SET guest = ? WHERE id = ?').run(account.id, book.id);
-        sql('DELETE FROM account_invites WHERE hash = ?').run(digest(
-          /^[a-f0-9]{64}$/i.test(inviteMatch[1]) ? inviteMatch[1].toLowerCase() : inviteMatch[1].toUpperCase()));
-        return book.id;
-      });
-      membership(bookRow(id));
-      return {id};
-    }
-
     const bookMatch = /^books\/([a-z0-9-]{1,96})(?:\/([a-z-]+))?$/i.exec(suffix);
     if (!bookMatch) reject(404, '找不到共同创作服务');
     const [,id, action] = bookMatch;
@@ -393,18 +472,32 @@ function createCollaboration({ directory, editor, siteOrigin, trustLocalProxy })
       if (action === 'invite') {
         if (book.guest) reject(409, '这篇手账已有两位创作者');
         limitAttempts('invite:' + account.id, 12);
+        const contactId = clean(body.contactId, 32);
+        const isContact = contactId && sql('SELECT 1 FROM contacts WHERE account = ? AND contact = ?').get(account.id, contactId);
         const login = loginName(body.login);
-        if (!validLogin.test(login)) reject(400, '请填写对方登录时使用的账户名');
-        const recipient = sql('SELECT id, name FROM accounts WHERE login = ?').get(login);
-        if (!recipient) reject(404, '找不到这个账户，请核对对方登录时使用的账户名');
+        const recipient = isContact
+          ? sql('SELECT id, name FROM accounts WHERE id = ?').get(contactId)
+          : validLogin.test(login) && sql('SELECT id, name FROM accounts WHERE login = ?').get(login);
+        if (!recipient) reject(404, contactId ? '请选择已保存的共创伙伴' : '找不到这个账户，请核对对方登录时使用的账户名');
         if (recipient.id === account.id) reject(409, '请选择另一位创作者的账户');
-        const raw = inviteCode();
-        const expires = Date.now() + day;
-        sql('INSERT OR REPLACE INTO account_invites (hash, book, recipient, expires) VALUES (?, ?, ?, ?)')
-          .run(digest(raw), id, recipient.id, expires);
-        return {token: raw, expires, recipient: publicUser(recipient)};
+        const invitation = transaction(() => {
+          sql("UPDATE mailbox_invitations SET state = 'cancelled', updated = ? WHERE book = ? AND recipient = ? AND state = 'pending'")
+            .run(new Date().toISOString(), id, recipient.id);
+          const invitationId = randomBytes(16).toString('hex');
+          const created = new Date().toISOString();
+          sql("INSERT INTO mailbox_invitations (id, book, inviter, recipient, state, created, updated) VALUES (?, ?, ?, ?, 'pending', ?, ?)")
+            .run(invitationId, id, account.id, recipient.id, created, created);
+          return {id:invitationId, book:id, inviter:publicUser(account), recipient:publicUser(recipient),
+            title:meta(book).title, state:'pending', created, updated:created};
+        });
+        broadcastMailbox(recipient.id, {type:'invitation', id:invitation.id, state:'pending', title:invitation.title,
+          inviter:invitation.inviter});
+        broadcastMailbox(account.id, {type:'invitation-sent', id:invitation.id, title:invitation.title,
+          recipient:invitation.recipient});
+        return invitation;
       }
-      sql('DELETE FROM account_invites WHERE book = ?').run(id);
+      sql("UPDATE mailbox_invitations SET state = 'cancelled', updated = ? WHERE book = ? AND inviter = ? AND state = 'pending'")
+        .run(new Date().toISOString(), id, account.id);
       if (action !== 'revoke' && book.guest) {
         sql('UPDATE books SET guest = NULL WHERE id = ?').run(id);
         evict(room, user => user.id === book.guest);

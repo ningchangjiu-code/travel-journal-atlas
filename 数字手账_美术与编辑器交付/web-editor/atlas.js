@@ -9,7 +9,7 @@
   const detail = $('place-detail');
   const mobile = matchMedia('(max-width: 770px)');
   const state = {
-    trips: [], legacyPlaces: [], places: [], journals: [], regions: new Map(), filter: '',
+    trips: [], legacyPlaces: [], places: [], journals: [], contacts: [], defaultContact: null, regions: new Map(), filter: '',
     selected: '', preview: null, page: '', editing: null, picking: false, creating: false
   };
   const provinceCenters = {
@@ -106,6 +106,10 @@
   function journalUrl(id) {
     const book = state.journals.find(item => item.id === id);
     return 'journal.html?journal=' + encodeURIComponent(id) + (book?.shared ? '&shared=1' : '');
+  }
+
+  function bookUrl(id) {
+    return journalUrl(id) + '&book=1';
   }
 
   function regionalAnchor(place) {
@@ -278,13 +282,14 @@
       story: place.story,
       coordinates: formatCoordinates(place),
       journals: books.map((journal, index) => ({
-        id: journal.id, title: journal.title, href: journalUrl(journal.id),
+        id: journal.id, title: journal.title, href: bookUrl(journal.id),
+        editing: journalUrl(journal.id),
         collaboration: !$('journal-account').hidden ? journalUrl(journal.id) + '&invite=1' : undefined,
         date: [journal.date, books.some((other, i) => i !== index && other.date === journal.date && other.title === journal.title)
           ? '第 ' + (books.length - index) + ' 篇' : ''].filter(Boolean).join(' · ')
       })),
       close: () => closeDetail(),
-      createJournal: () => createLocationJournal(place),
+      createJournal: () => openJournalDialog(place),
       showStreets: preview && (place.cityTarget || map.onChinaLand(place, true)) && (map.streetTiles || window.loadTravelAMap)
         ? () => exploreLocation(place, { isCurrent: () => state.preview === place }) : undefined,
       edit: state.legacyPlaces.some(old => old.id === place.id) ? () => openPlaceDialog(place) : undefined
@@ -415,7 +420,7 @@
     }
     for (const book of state.journals) {
       const tile = element('a', 'journal-tile');
-      tile.href = journalUrl(book.id);
+      tile.href = bookUrl(book.id);
       const copy = element('div');
       const place = findPlace(book.placeId);
       copy.append(
@@ -423,14 +428,20 @@
         element('p', '', [place?.name || book.placeName, book.pageCount + ' 页', book.shared ? '共同手账' : ''].filter(Boolean).join(' · '))
       );
       tile.append(icon('book'), copy);
-      const wrap = element('div','coauthor-tile');
+      const wrap = element('div','journal-book-card');
       wrap.append(tile);
+      const actions=element('div','journal-book-actions');
+      const edit=element('a','coauthor-button','继续编辑');
+      edit.href=journalUrl(book.id);
+      edit.setAttribute('aria-label','继续编辑'+book.title);
+      actions.append(edit);
       if (!$('journal-account').hidden && book.id !== journalStore.legacyId) {
-        const action = element('a','coauthor-button','一起写');
-        action.href = journalUrl(book.id) + '&invite=1';
-        action.setAttribute('aria-label','一起写' + book.title);
-        wrap.append(action);
+        const invite=element('a','coauthor-button','一起写');
+        invite.href=journalUrl(book.id)+'&invite=1';
+        invite.setAttribute('aria-label','一起写'+book.title);
+        actions.append(invite);
       }
+      wrap.append(actions);
       grid.append(wrap);
     }
   }
@@ -663,7 +674,7 @@
       Math.hypot((old.lng - place.lng) * Math.cos(place.lat * Math.PI / 180), old.lat - place.lat) < .0012);
   }
 
-  async function createLocationJournal(place, title = '') {
+  async function createLocationJournal(place, title = '', requestedContact) {
     if (state.creating) return;
     state.creating = true;
     const known = matchingPlace(place);
@@ -677,11 +688,14 @@
       : 'geo-' + location.lng.toFixed(4) + '-' + location.lat.toFixed(4));
     if (map.onChinaLand(place, true)) void exploreLocation(place, { isCurrent: () => state.creating });
     try {
+      const inviteFriend = requestedContact === undefined
+        ? (journalForm.open ? ($('journal-invite-friend')?.checked ? journalForm.elements.inviteeId?.value : '') : state.defaultContact)
+        : requestedContact;
       const book = await journalStore.create({
         placeId, placeName: location.name, title, date: localToday(),
         location, tripId: state.filter || known?.tripId || ''
       });
-      window.location.assign(journalUrl(book.id));
+      window.location.assign(journalUrl(book.id)+(inviteFriend ? '&inviteFriend='+encodeURIComponent(inviteFriend) : ''));
     } catch {
       state.creating = false;
       announce('手账创建失败，请重试。');
@@ -697,6 +711,7 @@
 
   function reconcilePlaces() {
     const places = new Map(state.legacyPlaces.map(place => [place.id, { ...place, visits: [] }]));
+    const namedPlaces = new Set();
     for (const book of state.journals) {
       if (!book.placeId) continue;
       const stored = book.location;
@@ -709,6 +724,10 @@
       if (!place) continue;
       place.visits.push(book);
       if (stored) {
+        if (!namedPlaces.has(book.placeId) && stored.name) {
+          place.name=stored.name;
+          namedPlaces.add(book.placeId);
+        }
         for (const field of ['providerId', 'province', 'region']) place[field] ||= stored[field];
       }
     }
@@ -728,15 +747,23 @@
     const accountButton = $('journal-account');
     let account;
     let shared = [];
+    let people = {contacts:[],defaultContact:null};
     if (service?.configured) {
       try {
         account = await service.user();
-        if (account) shared = await service.request('books', {signal:AbortSignal.timeout(5000)});
+        if (account) {
+          [shared,people] = await Promise.all([
+            service.request('books', {signal:AbortSignal.timeout(5000)}),
+            service.request('contacts', {signal:AbortSignal.timeout(5000)}).catch(()=>people)
+          ]);
+        }
       } catch { announce('暂时无法读取共创手账。'); }
       accountButton.hidden = !(account || await service.available());
       accountButton.textContent = account ? account.name + ' · 共创' : '共创账户';
     }
     const ids = new Set(shared.map(book => book.id));
+    state.contacts = people.contacts;
+    state.defaultContact = people.defaultContact;
     state.journals = [...shared,...local.filter(book => !book.shared && !ids.has(book.id))]
       .sort((a,b) => (b.updatedAt ?? '').localeCompare(a.updatedAt ?? ''));
     reconcilePlaces();
@@ -756,6 +783,29 @@
     selector.replaceChildren(option('', '自由手账'), ...state.places.map(stop => option(stop.id, stop.name)));
     selector.value = place?.id || '';
     journalForm.elements.title.value = place ? place.name + '手记' : '';
+    let inviteRow=$('journal-invite-row');
+    inviteRow?.remove();
+    inviteRow=null;
+    if(state.contacts.length && !inviteRow){
+      inviteRow=element('label','field-wide check-label');
+      inviteRow.id='journal-invite-row';
+      const checkbox=element('input');
+      checkbox.id='journal-invite-friend';
+      checkbox.type='checkbox';
+      checkbox.defaultChecked=Boolean(state.defaultContact);
+      const caption=element('span','','创建后寄给默认共创伙伴');
+      inviteRow.append(checkbox,caption);
+      const input=document.createElement('select');
+      input.name='inviteeId';
+      input.setAttribute('aria-label','新手账邀请给');
+      for(const person of state.contacts)input.append(option(person.id,person.name));
+      input.value=state.defaultContact||state.contacts[0].id;
+      checkbox.addEventListener('change',()=>{input.disabled=!checkbox.checked;});
+      checkbox.checked=checkbox.defaultChecked;
+      input.disabled=!checkbox.checked;
+      inviteRow.append(input);
+      journalForm.querySelector('.form-grid').append(inviteRow);
+    }
     formError('journal-error');
     $('journal-dialog').showModal();
   }
@@ -950,13 +1000,15 @@
     try {
       const place = findPlace(journalForm.elements.placeId.value);
       if (place) {
-        await createLocationJournal(place, journalForm.elements.title.value);
+        const inviteFriend=$('journal-invite-friend')?.checked ? journalForm.elements.inviteeId?.value : '';
+        await createLocationJournal(place, journalForm.elements.title.value, inviteFriend);
         return;
       }
+      const inviteFriend=$('journal-invite-friend')?.checked ? journalForm.elements.inviteeId?.value : '';
       const book = await journalStore.create({
         title: journalForm.elements.title.value
       });
-      location.assign(journalUrl(book.id));
+      location.assign(journalUrl(book.id)+(inviteFriend ? '&inviteFriend='+encodeURIComponent(inviteFriend) : ''));
     } catch (error) {
       formError('journal-error', error.message || '手账创建失败。');
     } finally {
@@ -972,6 +1024,7 @@
     window.addEventListener('journal-account', () => {
       void refreshJournals().catch(() => announce('暂时无法读取手账。'));
     });
+    window.JournalCollabUI.startInboxNotifications();
     renderTripColors();
     try {
       await refreshAtlas();

@@ -32,6 +32,12 @@ async function prepare() {
       recursive: true,
       filter: source => path.basename(source) !== 'captures' && !sourceArtwork.has(path.basename(source))
     })));
+  const qbjectBuild = path.join(editor,'public/vendor/qbject-book/embedded.html');
+  await fs.access(qbjectBuild).catch(() => {
+    throw new Error('Qbject 的独立书本还没有构建。请先在 third_party/the-book-of-qbject 运行 npm ci 和 npm run build。');
+  });
+  const qbjectDirectory=path.join(destination,'vendor/qbject-book');
+  await fs.cp(path.join(editor,'public/vendor/qbject-book'),qbjectDirectory,{recursive:true});
   const { images } = JSON.parse(await fs.readFile(path.join(editor, 'catalog.json'), 'utf8'));
   await Promise.all(Object.values(images).map(async ({ src }) => {
     if (!src.startsWith('assets/') || src.includes('..') || src.includes('\\')) {

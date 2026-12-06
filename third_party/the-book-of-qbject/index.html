@@ -1,0 +1,146 @@
+<!doctype html>
+<html lang="en">
+	<head>
+		<meta charset="UTF-8" />
+		<title>枝间 · 3D 手账本</title>
+		<meta
+			name="viewport"
+			content="width=device-width, initial-scale=1.0, user-scalable=no"
+		/>
+
+		<meta
+			name="description"
+			content="枝间 DAYGROVE 的 Qbject 原版 3D 手账本引擎独立预览。"
+		/>
+
+		<style>
+			/* instantly show the loading state */
+
+			body {
+				background-color: black;
+			}
+
+			.intro-overlay {
+				position: absolute;
+				z-index: 1;
+				inset: 0;
+				transition-property: background-color;
+				transition-duration: 800ms;
+				transition-timing-function: ease-in;
+			}
+
+			@keyframes loading {
+				0% {
+					opacity: 0.2;
+				}
+				50% {
+					opacity: 0.5;
+				}
+				100% {
+					opacity: 0.2;
+				}
+			}
+
+			.intro-overlay > .centered-box {
+				position: absolute;
+				inset: 50%;
+				transform: translateX(-50%) translateY(-50%);
+				width: 100vmin;
+				height: 100vmin;
+			}
+
+			.intro-overlay .centered-box > .logo {
+				position: absolute;
+				top: 50%;
+				left: 50%;
+				transform: translateX(-50%) translateY(-50%);
+				width: 50%;
+				height: 50%;
+				display: grid;
+				place-items: center;
+				border: 1px solid rgba(91, 105, 78, 0.58);
+				border-radius: 50%;
+				color: #e8e5d9;
+				font-family: Georgia, serif;
+				font-size: clamp(28px, 6vmin, 42px);
+				letter-spacing: 0.18em;
+				text-indent: 0.18em;
+				animation: loading 2s infinite;
+				user-select: none;
+				opacity: 0;
+				transition: opacity 400ms ease-out;
+			}
+
+			.intro-overlay .centered-box > .logo-shine {
+				position: absolute;
+				top: 50%;
+				left: 50%;
+				transform: translateX(-50%) translateY(-50%);
+				width: 170%;
+				height: 170%;
+				user-select: none;
+				opacity: 0;
+				transition:
+					opacity 750ms ease-out,
+					filter 750ms ease-out;
+				filter: brightness(1);
+				border: 1px solid rgba(232, 229, 217, 0.3);
+				border-radius: 50%;
+				background: radial-gradient(circle, rgba(232, 229, 217, 0.14), transparent 70%);
+			}
+
+			@keyframes infiniteRotate {
+				from {
+					rotate: 0deg;
+				}
+				to {
+					rotate: 360deg;
+				}
+			}
+
+			.intro-overlay .centered-box > .progress {
+				position: absolute;
+				bottom: 18%;
+				left: 50%;
+				transform: translateX(-50%);
+				width: 35%;
+				height: 3px;
+				background-color: rgba(255, 255, 255, 0.2);
+				transition-property: opacity;
+				transition-duration: 500ms;
+				transition-timing-function: ease-out;
+			}
+
+			.intro-overlay .centered-box > .progress > .progress-inner {
+				position: absolute;
+				top: 0;
+				left: 0;
+				height: 100%;
+				width: 10%;
+				background-color: white;
+				will-change: width;
+				transition-property: width;
+				transition-duration: 400ms;
+				transition-timing-function: ease-out;
+				box-shadow:
+					0 0 10px rgba(255, 255, 255, 0.6),
+					0 0 20px rgba(255, 255, 255, 0.6),
+					0 0 30px rgba(255, 255, 255, 0.6);
+			}
+		</style>
+	</head>
+	<body>
+		<div id="flipbook-container">
+			<div class="intro-overlay">
+				<div class="centered-box">
+					<div class="logo-shine" aria-hidden="true"></div>
+					<div class="logo" aria-hidden="true">枝间</div>
+					<div class="progress">
+						<div class="progress-inner"></div>
+					</div>
+				</div>
+			</div>
+		</div>
+		<script type="module" src="/src/main.ts"></script>
+	</body>
+</html>

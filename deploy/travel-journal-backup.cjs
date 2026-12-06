@@ -38,7 +38,9 @@ async function takeSnapshot(source, directory) {
   for (const entry of await fs.readdir(directory, {withFileTypes:true})) {
     if (!entry.isFile() || !snapshotName.test(entry.name)) continue;
     const file = path.join(directory, entry.name);
-    if (now.getTime() - (await fs.stat(file)).mtimeMs > retention) await fs.unlink(file);
+    const timestamp=Date.parse(entry.name.slice('journals-'.length,-'.sqlite'.length).replace(/T(\d\d)-(\d\d)-(\d\d)-(\d{3})Z$/,'T$1:$2:$3.$4Z'));
+    if (!Number.isFinite(timestamp)) continue;
+    if(now.getTime()-timestamp>retention)await fs.unlink(file);
   }
   return target;
 }

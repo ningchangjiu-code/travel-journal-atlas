@@ -2,6 +2,9 @@
   'use strict';
 
   const service = window.JournalCollab;
+  let stopMailbox;
+  let notice;
+  let inboxButton;
   const make = (tag, className, content) => {
     const node = document.createElement(tag);
     if (className) node.className = className;
@@ -88,48 +91,152 @@
     return user;
   }
 
-  async function join(token) {
-    const account = await service.user() || await accountDialog();
-    if (!account) return null;
-    const {dialog, content} = panel('受邀一起写手账');
-    let switchingAccount = false;
-    const joined = await new Promise(resolve => {
-      dialog.addEventListener('close', () => resolve(null), {once:true});
-      const error = make('p', 'coauthor-error');
-      error.setAttribute('role', 'status');
-      service.request('invitations/' + encodeURIComponent(token)).then(invite => {
-        const confirm = action('确认加入共同创作', async () => {
-          confirm.disabled = true;
-          try {
-            const result = await service.request('invitations/' + encodeURIComponent(token), {body:{}});
-            resolve(result.id);
+  async function openInbox() {
+    const account=await service.user() || await accountDialog();
+    if(!account)return;
+    const {dialog,content}=panel('共创信箱');
+    const error=make('p','coauthor-error');
+    const mailbox=await service.request('mailbox');
+    const incoming=mailbox.filter(item=>item.recipient===account.id);
+    const outgoing=mailbox.filter(item=>item.inviter===account.id);
+    content.append(make('h3','','收到的信'));
+    if(!incoming.length)content.append(make('p','coauthor-helper','信箱里暂时没有新信件。'));
+    for(const item of incoming){
+      const card=make('section','mailbox-letter');
+      card.dataset.mailboxId=item.id;
+      card.append(make('h4','',item.title),make('p','',item.inviterName+' 邀请你一起创作。'));
+      if(item.state==='pending'){
+        const actions=make('div','mailbox-actions');
+        actions.append(action('一起写',async()=>{
+          try{
+            const result=await service.request('mailbox/'+item.id+'/accept',{body:{}});
             dialog.close();
-          } catch (failure) {
-            error.textContent = failure.message;
-            confirm.disabled = false;
-          }
-        }, true);
-        content.append(make('h3', '', invite.title), make('p', '', invite.owner + ' 邀请你一起写这篇手账。'),
-          make('p', '', '以 ' + account.name + ' 的身份加入。'), confirm, error);
-      }).catch(failure => {
-        error.textContent = failure.message;
-        content.append(error);
-        if (failure.code !== 'wrong_recipient') return;
-        const switchAccount = action('切换账户', async () => {
-          switchAccount.disabled = true;
-          try {
-            await service.account('logout');
-            switchingAccount = true;
-            dialog.close();
-          } catch (failure) {
-            error.textContent = failure.message;
-            switchAccount.disabled = false;
-          }
-        });
-        content.append(switchAccount);
+            location.assign('journal.html?journal='+encodeURIComponent(result.book)+'&shared=1');
+          }catch(failure){error.textContent=failure.message;}
+        },true),action('暂不加入',async()=>{
+          try{await service.request('mailbox/'+item.id+'/decline',{body:{}});card.remove();}
+          catch(failure){error.textContent=failure.message;}
+        }));
+        card.append(actions);
+      }else card.append(make('p','mailbox-state',{
+        accepted:'已接受',declined:'已婉拒',cancelled:'邀请已撤回'
+      }[item.state]||''));
+      content.append(card);
+    }
+    content.append(make('h3','','已寄出的信'));
+    const pending=outgoing.filter(item=>item.state==='pending');
+    if(!pending.length)content.append(make('p','coauthor-helper','没有等待回复的邀请。'));
+    for(const item of pending){
+      const card=make('section','mailbox-letter');
+      card.dataset.mailboxId=item.id;
+      card.append(make('p','',item.recipientName+' 尚未回复《'+item.title+'》的邀请。'),action('撤回',async()=>{
+        try{await service.request('mailbox/'+item.id+'/cancel',{body:{}});card.remove();}
+        catch(failure){error.textContent=failure.message;}
+      }));
+      content.append(card);
+    }
+    const contacts=await service.request('contacts');
+    content.append(make('h3','','我的共创伙伴'));
+    if(!contacts.contacts.length)content.append(make('p','coauthor-helper','接受一次共创邀请后，你们会保存在彼此的伙伴名单里。'));
+    else{
+      const preference=make('select','mailbox-default');
+      preference.setAttribute('aria-label','新手账默认邀请伙伴');
+      preference.id='mailbox-default-contact';
+      preference.append(new Option('新手账不自动邀请',''));
+      for(const person of contacts.contacts)preference.append(new Option(person.name,person.id));
+      preference.value=contacts.defaultContact||'';
+      preference.addEventListener('change',async()=>{
+        try{await service.request('contacts/default',{body:{contactId:preference.value||null}});}
+        catch(failure){error.textContent=failure.message;}
       });
-    });
-    return switchingAccount ? join(token) : joined;
+      const preferenceLabel=make('label','mailbox-preference','新手账默认邀请');
+      preferenceLabel.htmlFor=preference.id;
+      content.append(preferenceLabel,preference);
+      for(const person of contacts.contacts){
+        content.append(make('p','mailbox-contact',person.name+(person.id===contacts.defaultContact?' · 默认邀请':'')));
+      }
+    }
+    content.append(error);
+  }
+
+  function showLetter(message){
+    if(!message)return;
+    if(message.type==='mailbox'){
+      if(inboxButton)inboxButton.textContent=message.pending?'信箱 · '+message.pending:'信箱';
+      return;
+    }
+    if(message.type==='invitation' && message.state && message.state!=='pending'){
+      const card=document.querySelector('[data-mailbox-id="'+CSS.escape(message.id)+'"]');
+      if(card)card.replaceChildren(make('p','mailbox-state',{
+        accepted:'已接受',declined:'已婉拒',cancelled:'邀请已撤回'
+      }[message.state]||''));
+      const note=message.state==='accepted'
+        ? '共创邀请已接受。'
+        : message.state==='declined'
+          ? (message.recipient?.name||'对方')+' 暂不接受《'+message.title+'》的邀请。'
+          : message.state==='cancelled' ? '《'+message.title+'》的邀请已撤回。' : '';
+      if(note){
+        notice?.remove();
+        notice=make('aside','mail-arrival',note);
+        document.body.append(notice);
+        setTimeout(()=>notice?.remove(),8000);
+      }
+      void service.user().then(user=>service.request('mailbox').then(items=>{
+        const unread=items.filter(item=>item.recipient===user?.id&&item.state==='pending').length;
+        if(inboxButton)inboxButton.textContent=unread?'信箱 · '+unread:'信箱';
+      })).catch(()=>{});
+      return;
+    }
+    if(!['invitation','invitation-sent'].includes(message.type))return;
+    const author=message.inviter?.name||message.recipient?.name||'共创伙伴';
+    notice?.remove();
+    notice=make('aside','mail-arrival');
+    notice.setAttribute('role','status');
+    notice.append(make('span','mail-arrival-icon','✉'),make('span','','一封来自'+author+'的共创信，已放进信箱。'),
+      action('查看信箱',()=>{notice?.remove();void openInbox();}));
+    document.body.append(notice);
+    void service.user().then(user=>service.request('mailbox').then(items=>{
+      const unread=items.filter(item=>item.recipient===user?.id&&item.state==='pending').length;
+      if(inboxButton)inboxButton.textContent=unread?'信箱 · '+unread:'信箱';
+    })).catch(()=>{});
+    setTimeout(()=>notice?.remove(),9000);
+  }
+
+  function installInboxButton(){
+    inboxButton=document.getElementById('coauthor-inbox');
+    if(!inboxButton){
+      const shelf=document.querySelector('#journal-account')?.parentElement;
+      if(!shelf)return;
+      inboxButton=make('button','coauthor-button inbox-entry','信箱');
+      inboxButton.id='coauthor-inbox';
+      inboxButton.type='button';
+      inboxButton.hidden=true;
+      shelf.append(inboxButton);
+    }
+    inboxButton.addEventListener('click',()=>void openInbox().catch(error=>{
+      notice?.remove();
+      notice=make('aside','mail-arrival',error.message);
+      document.body.append(notice);
+      setTimeout(()=>notice?.remove(),8000);
+    }));
+    void service.user().then(user=>{inboxButton.hidden=!user;}).catch(()=>{inboxButton.hidden=true;});
+  }
+
+  function startInboxNotifications(){
+    installInboxButton();
+    function watch(){
+      stopMailbox?.();
+      stopMailbox=null;
+      void service.user().then(user=>{
+        if(!user)return;
+        if(inboxButton)inboxButton.hidden=false;
+      stopMailbox=service.watchMailbox(showLetter);
+      }).catch(()=>{if(inboxButton)inboxButton.hidden=true;});
+    }
+    window.removeEventListener('journal-account',watch);
+    window.addEventListener('journal-account',watch);
+    watch();
+    return openInbox;
   }
 
   async function manage({account, metadata, share, leave}) {
@@ -158,9 +265,12 @@
         }));
       } else {
         const form = make('form');
-        const label = make('label', '', '对方登录时使用的账户名');
+        const label = make('label', '', '选择共创伙伴');
         const login = make('input');
         login.id = 'coauthor-invite-login';
+        login.name='login';
+        login.placeholder='首次邀请时，输入对方账户名';
+        login.autocomplete='off';
         label.htmlFor = login.id;
         Object.assign(login, {
           type:'text',
@@ -172,17 +282,23 @@
           placeholder:'注册时填写的账户名或邮箱'
         });
         label.append(login);
-        const helper = make('p', 'coauthor-helper', '点击后会核对账户并生成专属链接和邀请码。对方登录后即可确认加入。');
-        const revoke = task('收回邀请', async () => {
-          await service.request(bookPath + 'revoke', {body:{}});
-          result.replaceChildren(make('p', '', '邀请已收回。'));
+        const choose=make('select','mailbox-contact-picker');
+        choose.setAttribute('aria-label','选择已保存的共创伙伴');
+        const contacts=await service.request('contacts').catch(()=>({contacts:[],defaultContact:null}));
+        choose.append(new Option('输入新伙伴的账户名',''));
+        for(const person of contacts.contacts)choose.append(new Option(person.name,person.id));
+        choose.value=contacts.defaultContact||'';
+        choose.addEventListener('change',()=>{
+          login.hidden=Boolean(choose.value);
+          login.required=!choose.value;
         });
-        revoke.hidden = !isShared;
-        const generate = make('button', 'coauthor-button coauthor-primary', '核对账户并生成邀请');
+        choose.dispatchEvent(new Event('change'));
+        const helper = make('p', 'coauthor-helper', '对方在线时会收到一封信，不在线也会存进信箱。接受后会保存在你的共创伙伴里。');
+        const generate = make('button', 'coauthor-button coauthor-primary', '寄出共创信');
         generate.type = 'submit';
         form.addEventListener('submit', async event => {
           event.preventDefault();
-          const requested = login.value;
+          const requested = login.value.trim();
           generate.disabled = true;
           error.textContent = '';
           if (!isShared) {
@@ -195,56 +311,22 @@
               return;
             }
           }
-          revoke.hidden = false;
           let invitation;
-          try { invitation = await service.request(bookPath + 'invite', {body:{login:requested}}); }
+          try {
+            invitation = await service.request(bookPath + 'invite', {body:choose.value
+              ? {contactId:choose.value} : {login:requested}});
+          }
           catch (failure) {
             error.textContent = failure.message;
             generate.disabled = false;
             return;
           }
           const target = invitation.recipient;
-          const url = new URL('journal.html', location.href);
-          url.hash = 'invite=' + invitation.token;
-          const input = make('input');
-          input.readOnly = true;
-          input.value = url.href;
-          input.setAttribute('aria-label', '邀请链接');
-          input.addEventListener('focus', () => input.select());
-          const code = make('input');
-          code.readOnly = true;
-          code.value = invitation.token;
-          code.setAttribute('aria-label', '邀请码');
-          code.addEventListener('focus', () => code.select());
-          const qr = qrcode(0, 'M');
-          qr.addData(url.href);
-          qr.make();
-          const size = qr.getModuleCount();
-          const canvas = make('canvas', 'coauthor-qr');
-          canvas.setAttribute('role', 'img');
-          canvas.setAttribute('aria-label', '共同创作邀请二维码');
-          canvas.width = canvas.height = (size + 8) * 4;
-          const ctx = canvas.getContext('2d');
-          ctx.fillStyle = '#fff';
-          ctx.fillRect(0, 0, canvas.width, canvas.height);
-          ctx.fillStyle = '#272c25';
-          for (let row = 0; row < size; row++) {
-            for (let col = 0; col < size; col++) if (qr.isDark(row,col)) ctx.fillRect((col+4)*4, (row+4)*4, 4, 4);
-          }
-          result.replaceChildren(make('p', '', '已为 ' + target.name + ' 生成邀请，有效至 ' + new Date(invitation.expires).toLocaleString() + '。'),
-            make('label', 'coauthor-share-label', '邀请链接'), canvas, input,
-            task('复制邀请链接', async () => {
-              await navigator.clipboard.writeText(input.value);
-              error.textContent = '邀请链接已复制。';
-            }), make('label', 'coauthor-share-label', '邀请码（16 位）'), code,
-            task('复制邀请码', async () => {
-              await navigator.clipboard.writeText(code.value);
-              error.textContent = '邀请码已复制。';
-            }));
+          result.replaceChildren(make('p','mail-sent','共创信已寄给'+target.name+'。对方上线时会收到提示，接受后即可一起编辑。'));
           generate.disabled = false;
         });
-        form.append(label, login, helper, generate);
-        content.append(form, revoke);
+        form.append(label,choose,login,helper,generate);
+        content.append(form);
       }
     } else {
       content.append(task('退出共同创作', async () => {
@@ -257,5 +339,5 @@
     content.append(result, error);
   }
 
-  window.JournalCollabUI = Object.freeze({accountDialog, showAccount, join, manage, action});
+  window.JournalCollabUI = Object.freeze({accountDialog, showAccount, manage, action, openInbox, startInboxNotifications});
 })();

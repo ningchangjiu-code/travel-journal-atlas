@@ -19,20 +19,22 @@ const register = async (page, label) => {
   await page.locator('#coauthor-name').fill('小' + label);
   await page.locator('#coauthor-password').fill(credentials);
   await page.getByRole('button',{name:'注册并登录'}).click();
+  await page.waitForFunction(name=>
+    document.querySelector('#journal-account')?.textContent.includes(name)
+    || document.querySelector('#opening-account')?.textContent.includes(name),'小'+label,{timeout:12000});
 };
 const signIn = async (page, label) => {
   await page.locator('#coauthor-login').fill(loginName(label));
   await page.locator('#coauthor-password').fill(credentials);
   await page.getByRole('button',{name:'登录',exact:true}).click();
 };
-const inviteGuest = async (page, label) => {
-  await page.locator('#coauthor-invite-login').fill(loginName(label));
-  await page.getByRole('button',{name:'核对账户并生成邀请'}).click();
-  await page.getByRole('img',{name:'共同创作邀请二维码'}).waitFor();
-  assert.match(await page.locator('.coauthor-invitation').innerText(),new RegExp('已为 小' + label + ' 生成邀请'));
-  const code = await page.getByRole('textbox',{name:'邀请码'}).inputValue();
-  assert.match(code,/^[0-9ABCDEFGHJKMNPQRSTVWXYZ]{16}$/);
-  return {url:await page.getByRole('textbox',{name:'邀请链接'}).inputValue(),code};
+const inviteFriend = async (page,label,{contact=false}={}) => {
+  if(contact) await page.getByLabel('选择已保存的共创伙伴').selectOption({label:'小'+label});
+  else await page.locator('#coauthor-invite-login').fill(loginName(label));
+  await page.getByRole('button',{name:'寄出共创信'}).click();
+  await page.getByText('共创信已寄给小'+label,{exact:false}).waitFor();
+  return page.evaluate(async wanted => (await window.JournalCollab.request('mailbox'))
+    .find(item=>item.state==='pending'&&item.title===wanted),title);
 };
 const status = p => p.locator('#status').textContent();
 const saved = p => until(p,()=>document.querySelector('#coauthor-save').textContent.includes('已保存'));
@@ -110,9 +112,10 @@ async function run(browserA, browserB, restart) {
     await b.waitForFunction(() => !localStorage.getItem('journal-collab-account'));
     assert.equal(await b.evaluate(async () => Boolean(await window.JournalCollab.user())),false);
     await b.goto(origin + '/');
-    await b.locator('summary', {hasText:'朋友发来邀请码？'}).click();
-    assert.equal(await b.getByLabel('输入邀请码').isVisible(),true);
-    console.log('PASS opening controls wait for the animation, registration, login, retained session and guest access');
+    await b.getByRole('link',{name:'开始',exact:true}).click();
+    await b.waitForURL('**/atlas.html');
+    await b.getByRole('navigation',{name:'主导航'}).waitFor();
+    console.log('PASS independent account registration, logout, and offline recipient browser');
 
     phase='create and invite';
     // Use an existing-place entry to reach the same map -> journal creation flow
@@ -125,53 +128,51 @@ async function run(browserA, browserB, restart) {
     await a.reload({waitUntil:'domcontentloaded'});
     await until(a,()=>!document.querySelector('#journal-account').hidden);
     await a.locator('#new-journal').click();
+    assert.equal(await a.locator('#journal-invite-row').count(),0);
     await a.locator('#journal-form input[name=title]').fill(title);
     await a.locator('#journal-form select[name=placeId]').selectOption(place.id);
     await a.locator('#save-journal').click();
     await a.waitForURL('**/journal.html?journal=*');
     await a.locator('#coauthor-open').click();
-    await a.locator('#coauthor-invite-login').fill('unknown-' + suffix);
-    await a.getByRole('button',{name:'核对账户并生成邀请'}).click();
-    await a.getByText('找不到这个账户，请核对对方登录时使用的账户名').waitFor();
+    const invitation=await inviteFriend(a,'B');
+    assert.ok(invitation?.id);
     assert.equal(await a.getByRole('textbox',{name:'邀请码'}).count(),0);
-    const {url,code} = await inviteGuest(a,'B');
+    assert.equal(await a.getByRole('textbox',{name:'邀请链接'}).count(),0);
     await a.getByRole('button',{name:'关闭',exact:true}).last().click();
-    phase='forwarded invitation refused';
+    phase='mailbox persists for an offline recipient';
+    const bookId=new URL(a.url()).searchParams.get('journal');
     const another = await browserA.newContext();
     try {
       const c = await another.newPage();
-      await c.goto(url);
+      await c.goto(origin + '/');
+      await c.getByRole('link',{name:'开始',exact:true}).click();
+      await c.waitForURL('**/atlas.html');
+      await c.locator('#nav-journals').click();
+      await c.locator('#journal-account').click();
       await register(c,'C');
-      await c.getByText('这份邀请仅向指定账户开放',{exact:false}).waitFor();
-      assert.equal(await c.getByRole('heading',{name:title,exact:true}).count(),0);
-      const error = await c.evaluate(async () => {
-        const token = new URLSearchParams(location.hash.slice(1)).get('invite');
-        try { await window.JournalCollab.request('invitations/' + token, {body:{}}); }
-        catch (failure) { return [failure.status, failure.code]; }
-      });
-      assert.deepEqual(error,[403,'wrong_recipient']);
-      await c.getByRole('button',{name:'切换账户',exact:true}).click();
-      await c.getByRole('dialog',{name:'枝间共创账户'}).waitFor();
+      assert.equal((await c.evaluate(async()=>window.JournalCollab.user()))?.name,'小C');
+      const outsideAccess=await c.evaluate(async id => {
+        try { await window.JournalCollab.request('books/'+id); return {allowed:true}; }
+        catch (failure) { return {allowed:false,status:failure.status,message:failure.message}; }
+      },bookId);
+      assert.deepEqual(outsideAccess,{allowed:false,status:404,message:'当前账户找不到这篇共创手账'});
+      assert.equal(await c.evaluate(async () => (await window.JournalCollab.request('mailbox')).length),0);
     } finally { await another.close(); }
-
-    phase='real second account joins';
-    await b.getByLabel('输入邀请码').fill(code.toLowerCase());
-    assert.equal(await b.getByLabel('输入邀请码').inputValue(),code);
-    await b.getByRole('button',{name:'打开邀请'}).click();
-    await b.waitForURL('**/journal.html#invite=*');
-    await b.waitForFunction(() => document.querySelector('#coauthor-login')
-      || document.querySelector('dialog[aria-label="受邀一起写手账"]'),null,{timeout:12000});
-    if (await b.locator('#coauthor-login').count()) await signIn(b,'B');
-    else assert.equal(await b.evaluate(async () => (await window.JournalCollab.user())?.name),'小B');
+    phase='recipient opens persistent mailbox and accepts';
+    await b.goto(origin + '/#journals');
+    await b.waitForURL('**/atlas.html#journals');
+    await b.locator('#journal-account').click();
+    await signIn(b,'B');
+    await b.getByRole('button',{name:/信箱/}).click();
     await b.getByRole('heading',{name:title,exact:true}).waitFor();
-    await b.getByRole('button',{name:'确认加入共同创作'}).click();
+    await b.getByRole('button',{name:'一起写',exact:true}).click();
     await b.waitForURL('**/journal.html?journal=*&shared=1');
     await until(a,()=>document.querySelector('#coauthor-avatars').textContent.includes('小'));
     await a.locator('[title="小B · 在线"]').waitFor();
     await b.locator('[title="小A · 在线"]').waitFor();
     const id = new URL(a.url()).searchParams.get('journal');
     assert.equal(new URL(b.url()).searchParams.get('journal'),id);
-    console.log('PASS designated account joins in another browser, forwarded link denied, shared ID, presence, QR');
+    console.log('PASS offline letter waits in the account mailbox, an unrelated account is excluded, and acceptance opens the same book');
 
     phase='photo and text';
     const chooser = a.waitForEvent('filechooser');
@@ -186,11 +187,54 @@ async function run(browserA, browserB, restart) {
     const textId = await b.locator(textLayer).first().getAttribute('data-layer');
     await b.locator('#properties textarea').blur();
     await until(b,()=>document.querySelector('#coauthor-save').textContent.includes('对方已收到'));
-    console.log('PASS photo and text pushed, applied receipt');
+    const paperRow=a.locator('#layers [data-select]').filter({hasText:'信纸'}).first();
+    await paperRow.click();
+    await a.getByRole('button',{name:'在信纸上写字'}).click();
+    const paperText=a.locator('#properties textarea');
+    await paperText.fill('在信纸上写下共同的第一行');
+    const paperTextId=await a.locator('#layers [aria-current="true"]').getAttribute('data-select');
+    await until(b,([id])=>document.querySelector('[data-layer="'+id+'"]')?.textContent.includes('共同的第一行'),[paperTextId]);
+    await paperText.blur();
+    console.log('PASS photo, text, typed content on a paper element and server receipts');
+
+    phase='external photo drop, transform, rotate and delete';
+    const photoCount=await b.locator(image).count();
+    const bytes = [...photo.buffer];
+    await a.locator('#page').evaluate((page,{bytes,filename})=>{
+      const transfer=new DataTransfer();
+      transfer.items.add(new File([Uint8Array.from(bytes)],filename,{type:'image/png'}));
+      const rect=page.getBoundingClientRect();
+      page.dispatchEvent(new DragEvent('dragover',{bubbles:true,cancelable:true,dataTransfer:transfer,clientX:rect.left+rect.width*.75,clientY:rect.top+rect.height*.45}));
+      page.dispatchEvent(new DragEvent('drop',{bubbles:true,cancelable:true,dataTransfer:transfer,clientX:rect.left+rect.width*.75,clientY:rect.top+rect.height*.45}));
+    },{bytes,filename:'external-drop.png'});
+    await until(b,count=>document.querySelectorAll('[data-layer^="photo-"] img').length===count,photoCount+1);
+    const droppedId=await b.locator(image).last().evaluate(x=>x.closest('[data-layer]').dataset.layer);
+    const row=(p,id)=>p.locator('#layers [data-select="'+id+'"]');
+    const layer=(p,id)=>p.locator('#page [data-layer="'+id+'"]');
+    await row(a,droppedId).click();
+    const startSize=await layer(a,droppedId).evaluate(node=>node.style.width);
+    const resize=await a.locator('#page .resize-handle.right-bottom').boundingBox();
+    await a.mouse.move(resize.x+resize.width/2,resize.y+resize.height/2);
+    await a.mouse.down();
+    await a.mouse.move(resize.x+resize.width/2+42,resize.y+resize.height/2+34,{steps:5});
+    await a.mouse.up();
+    await until(b,([id,start])=>document.querySelector('[data-layer="'+id+'"]').style.width!==start,[droppedId,startSize]);
+    await a.locator('#page .rotation-handle').evaluate(button=>{
+      const box=button.getBoundingClientRect();
+      const startX=box.left+box.width/2, startY=box.top+box.height/2;
+      button.dispatchEvent(new PointerEvent('pointerdown',{bubbles:true,cancelable:true,pointerId:91,pointerType:'mouse',button:0,clientX:startX,clientY:startY}));
+      window.dispatchEvent(new PointerEvent('pointermove',{bubbles:true,pointerId:91,pointerType:'mouse',clientX:startX+42,clientY:startY+8}));
+      window.dispatchEvent(new PointerEvent('pointerup',{bubbles:true,pointerId:91,pointerType:'mouse',button:0,clientX:startX+42,clientY:startY+8}));
+    });
+    await until(a,id=>!document.querySelector('[data-layer="'+id+'"]').style.transform.includes('rotate(0deg)'),droppedId);
+    const rotated=await layer(a,droppedId).evaluate(node=>node.style.transform);
+    await until(b,([id,transform])=>document.querySelector('[data-layer="'+id+'"]').style.transform===transform,[droppedId,rotated]);
+    await row(a,droppedId).click();
+    await a.getByRole('button',{name:'删除图层',exact:true}).click();
+    await until(b,id=>!document.querySelector('[data-layer="'+id+'"]'),droppedId);
+    console.log('PASS external drag-and-drop photo, resize, rotate and remove synchronize');
 
     phase='drag preview and locking';
-    const row = (p,id) => p.locator('#layers [data-select="'+id+'"]');
-    const layer = (p,id) => p.locator('#page [data-layer="'+id+'"]');
     await row(a,photoId).click();
     await row(b,photoId).click();
     assert.equal(await layer(a,photoId).getAttribute('class').then(c=>c.includes('coauthor-locked')),false);
@@ -287,13 +331,20 @@ async function run(browserA, browserB, restart) {
       await mapEntry.waitFor();
       assert.equal(await p.locator('.detail-journal-link').filter({hasText:title}).count(),1);
       assert.equal(new URL(await mapEntry.getAttribute('href'),origin).searchParams.get('journal'),id);
-      await mapEntry.click();
+      const mapEditor=p.locator('.detail-journal-entry').filter({hasText:title})
+        .getByRole('link',{name:'继续编辑',exact:true});
+      assert.equal(new URL(await mapEntry.getAttribute('href'),origin).searchParams.get('book'),'1');
+      assert.equal(new URL(await mapEditor.getAttribute('href'),origin).searchParams.has('book'),false);
+      await mapEditor.click();
       await p.locator('#page [data-layer="'+photoId+'"] img').waitFor();
       await p.goto(origin+'/#journals', {waitUntil:'domcontentloaded'});
       const shelf = p.locator('.journal-tile').filter({hasText:title});
       await shelf.waitFor();
       assert.equal(await p.locator('.journal-tile').filter({hasText:title}).count(),1);
-      await shelf.click();
+      const shelfEditor=p.locator('.journal-book-card').filter({hasText:title})
+        .locator('.journal-book-actions a').first();
+      assert.equal(new URL(await shelf.getAttribute('href'),origin).searchParams.get('book'),'1');
+      await shelfEditor.click();
       await p.locator('#page [data-layer="'+textId+'"]').filter({hasText:'由另一位创作者保存的新正文'}).waitFor();
     }
     console.log('PASS both accounts reopen the same place and notebook from map and shelf');
@@ -305,18 +356,13 @@ async function run(browserA, browserB, restart) {
     await until(b,title=>![...document.querySelectorAll('.journal-tile')].some(x=>x.textContent.includes(title)),title);
     await a.locator('#page [data-layer="'+textId+'"]').filter({hasText:'由另一位创作者保存的新正文'}).waitFor();
     await a.locator('#coauthor-open').click();
-    const revoked = (await inviteGuest(a,'B')).url;
-    await a.getByRole('button',{name:'收回邀请',exact:true}).click();
-    await a.getByText('邀请已收回。').waitFor();
-    await b.goto(revoked);
-    await b.getByText('邀请已过期或已收回').waitFor();
-    const newInvite = (await inviteGuest(a,'B')).url;
-    await b.goto(newInvite);
-    if (!await b.getByRole('button',{name:'确认加入共同创作'}).isVisible()) await b.reload();
-    await b.getByRole('button',{name:'确认加入共同创作'}).click();
+    const secondLetter=await inviteFriend(a,'B',{contact:true});
+    assert.ok(secondLetter?.id);
+    await b.locator('#coauthor-inbox').click();
+    await b.getByRole('button',{name:'一起写',exact:true}).click();
     await b.waitForURL('**/journal.html?journal=*&shared=1');
     await b.locator('#page [data-layer="'+textId+'"]').filter({hasText:'由另一位创作者保存的新正文'}).waitFor();
-    console.log('PASS guest leaves without deleting shared content, owner revokes invitation, guest rejoins same notebook');
+    console.log('PASS a saved coauthor can be invited to the next notebook without retyping the account name');
     phase=restart ? 'server restart' : 'public site sign-in and reopen';
     if (restart) await restart();
     await a.reload({waitUntil:'domcontentloaded'});

@@ -11,6 +11,15 @@ _atlas_backups/
 /网站开场.zip
 /数字手账_美术与编辑器交付/*
 !/数字手账_美术与编辑器交付/web-editor/
+/数字手账_美术与编辑器交付/web-editor/public/vendor/qbject-book/
+/third_party/the-book-of-qbject/public/*
+!/third_party/the-book-of-qbject/public/THIRD-PARTY-NOTICES.md
+!/third_party/the-book-of-qbject/public/img/
+third_party/tboq-assets/**
+!third_party/tboq-assets/UPSTREAM.md
+/third_party/the-book-of-qbject/public/img/*
+!/third_party/the-book-of-qbject/public/img/daygrove/
+!/third_party/the-book-of-qbject/public/img/daygrove/**
 **/map-lab/captures/
 **/assets/atlas/artwork/china-environment-source.png
 **/assets/atlas/artwork/china-labelled-reference.png

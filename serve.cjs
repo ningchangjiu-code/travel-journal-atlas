@@ -37,6 +37,11 @@ const media = {
   '.json': 'application/json; charset=utf-8',
   '.txt': 'text/plain; charset=utf-8',
   '.png': 'image/png',
+  '.jpg': 'image/jpeg',
+  '.jpeg': 'image/jpeg',
+  '.svg': 'image/svg+xml',
+  '.ico': 'image/x-icon',
+  '.mp4': 'video/mp4',
   '.webp': 'image/webp',
   '.woff': 'font/woff',
   '.woff2': 'font/woff2'
@@ -80,6 +85,10 @@ function sendFile(request, response, pathname) {
   else if (!openingAsset && parts[0] !== project) parts = [project, 'web-editor', ...parts];
   if (parts.length === 2 && parts[1] === 'web-editor') parts.push('index.html');
   if (parts.length === 3 && parts[0] === project && parts[1] === 'web-editor' && parts[2] === 'atlas.html') parts[2] = 'index.html';
+  if (parts.length >= 4 && parts[0] === project && parts[1] === 'web-editor'
+    && parts[2] === 'vendor' && parts[3] === 'qbject-book') {
+    parts.splice(2,0,'public');
+  }
   if (parts[0] === project && parts[1] === 'web-editor' && parts[2] === 'map-lab'
       && (parts.length === 3 || (parts.length === 4 && parts[3] === 'captures'))) parts.push('index.html');
   const atlasProject = parts[0] === project && parts[1] === 'web-editor';
