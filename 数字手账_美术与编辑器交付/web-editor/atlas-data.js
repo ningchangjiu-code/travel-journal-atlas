@@ -89,11 +89,14 @@
   async function listAtlas() {
     const database = await openDatabase();
     const transaction = database.transaction(["trips", "places"], "readonly");
-    const [trips, places] = await Promise.all([
+    const [trips, records] = await Promise.all([
       resultOf(transaction.objectStore("trips").getAll()),
       resultOf(transaction.objectStore("places").getAll()),
     ]);
-    return { trips, places };
+    const places = records.flatMap(record => record.hiddenFootprint
+      ? record.previous ? [record.previous] : [] : [record]);
+    const hiddenFootprints = records.filter(record => record.hiddenFootprint).map(record => record.id);
+    return { trips, places, hiddenFootprints };
   }
 
   async function listTrips() {
@@ -195,10 +198,36 @@
     return saved;
   }
 
-  async function deletePlace(id) {
+  async function deletePlace(id, keepFootprintHidden = false) {
     const database = await openDatabase();
     const transaction = database.transaction("places", "readwrite");
-    transaction.objectStore("places").delete(id);
+    const places = transaction.objectStore("places");
+    if (keepFootprintHidden) {
+      const request = places.get(id);
+      request.onsuccess = () => {
+        const previous = request.result?.hiddenFootprint ? request.result.previous : request.result;
+        places.put({id, hiddenFootprint:true, previous:previous ?? null});
+      };
+    } else places.delete(id);
+    await completed(transaction);
+  }
+
+  async function setFootprintsHidden(ids, hidden) {
+    const database = await openDatabase();
+    const transaction = database.transaction("places", "readwrite");
+    const store = transaction.objectStore("places");
+    for (const id of ids) {
+      const request = store.get(id);
+      request.onsuccess = () => {
+        const current = request.result;
+        if (hidden) {
+          if (!current?.hiddenFootprint) store.put({id, hiddenFootprint:true, previous:current ?? null});
+        } else if (current?.hiddenFootprint) {
+          if (current.previous) store.put(current.previous);
+          else store.delete(id);
+        }
+      };
+    }
     await completed(transaction);
   }
 
@@ -229,6 +258,6 @@
 
   window.AtlasData = {
     tripColors, listAtlas, listTrips, createTrip,
-    savePlace, deletePlace, preparePhoto, formatDate,
+    savePlace, deletePlace, setFootprintsHidden, preparePhoto, formatDate,
   };
 })();

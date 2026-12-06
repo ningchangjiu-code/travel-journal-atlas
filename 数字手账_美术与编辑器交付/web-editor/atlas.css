@@ -142,6 +142,8 @@ h1, h2, h3, p { margin: 0; }
 .trip-row .icon { width: 11px; color: var(--muted); }
 .trip-stops { display: flex; flex-wrap: wrap; gap: 5px 12px; padding: 4px 0 7px 24px; }
 .trip-stops .quiet-button { color: var(--ink); white-space: normal; overflow-wrap: anywhere; }
+.footprint-actions:has(button:not([hidden])) { display: flex; flex-wrap: wrap; gap: 4px 12px; border-top: 1px solid var(--line); padding-top: 7px; }
+.footprint-remove { color: var(--brick); }
 .is-picking .atlas-index, .is-picking .map-tools { visibility: hidden; }
 
 .place-detail {

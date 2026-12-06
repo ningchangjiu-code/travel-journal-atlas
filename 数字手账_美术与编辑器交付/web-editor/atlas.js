@@ -10,7 +10,7 @@
   const mobile = matchMedia('(max-width: 770px)');
   const state = {
     trips: [], legacyPlaces: [], places: [], journals: [], contacts: [], defaultContact: null, regions: new Map(), filter: '',
-    selected: '', preview: null, page: '', editing: null, picking: false, creating: false
+    hiddenFootprints: new Set(), selected: '', preview: null, page: '', editing: null, picking: false, creating: false
   };
   const provinceCenters = {
     北京: [116.41, 40.1], 天津: [117.23, 39.28], 河北: [115.1, 38.1], 山西: [112.3, 37.5], 内蒙古: [113.3, 43.1],
@@ -26,6 +26,8 @@
   let searchRequest;
   let searchRevision = 0;
   let pickRevision = 0;
+  let pendingRemoval;
+  let updates;
 
   const map = new TravelAtlasMap($('world-map'), {
     onSelect: id => {
@@ -95,8 +97,13 @@
     return place.tripId === id || place.visits?.some(book => book.tripId === id);
   }
 
+  function mapPlaces() {
+    return state.places.filter(place => !state.hiddenFootprints.has(place.id));
+  }
+
   function visiblePlaces() {
-    return state.filter ? state.places.filter(place => belongsToTrip(place, state.filter)) : state.places;
+    const places = mapPlaces();
+    return state.filter ? places.filter(place => belongsToTrip(place, state.filter)) : places;
   }
 
   function byVisit(a, b) {
@@ -154,7 +161,9 @@
     }
     showPage('atlas', false);
     const place = findPlace(requested.searchParams.get('place'));
-    if (place) selectPlace(place.id, { updateUrl: false, focusDetail: false, explore: Boolean(place.visits?.length) });
+    if (place && !state.hiddenFootprints.has(place.id)) {
+      selectPlace(place.id, { updateUrl: false, focusDetail: false, explore: Boolean(place.visits?.length) });
+    }
     else if (state.selected || state.preview || !detail.hidden) closeDetail(false);
   }
 
@@ -214,9 +223,11 @@
   }
 
   function renderStats() {
-    const places = state.places;
+    const places = mapPlaces();
     $('place-count').textContent = String(places.length);
     $('trip-count').textContent = String(state.trips.length);
+    $('clear-footprints').hidden = !places.length;
+    $('restore-footprints').hidden = !state.hiddenFootprints.size;
   }
 
   function renderTrips() {
@@ -224,7 +235,7 @@
     list.replaceChildren();
     $('clear-filter').hidden = !state.filter;
     for (const trip of state.trips) {
-      const stops = state.places.filter(place => belongsToTrip(place, trip.id)).sort(byVisit);
+      const stops = mapPlaces().filter(place => belongsToTrip(place, trip.id)).sort(byVisit);
       const row = action('', 'trip-row', null, () => filterTrip(state.filter === trip.id ? '' : trip.id, true));
       row.setAttribute('aria-pressed', String(state.filter === trip.id));
       row.style.setProperty('--trip-color', trip.color);
@@ -292,6 +303,7 @@
       createJournal: () => openJournalDialog(place),
       showStreets: preview && (place.cityTarget || map.onChinaLand(place, true)) && (map.streetTiles || window.loadTravelAMap)
         ? () => exploreLocation(place, { isCurrent: () => state.preview === place }) : undefined,
+      remove: preview ? undefined : () => confirmFootprintRemoval([place], '从地图移除', '「' + place.name + '」将从地图和旅行路线中移除。'),
       edit: state.legacyPlaces.some(old => old.id === place.id) ? () => openPlaceDialog(place) : undefined
     });
     detail.style.setProperty('--detail-color', trip?.color || 'var(--brick)');
@@ -318,6 +330,7 @@
     $('atlas-view').classList.add('is-focused');
     window.renderAtlasPlaceGroup({
       name, close: () => closeDetail(),
+      remove: () => confirmFootprintRemoval(places, '移除此组足迹', '这组 ' + places.length + ' 处足迹将从地图和旅行路线中移除。'),
       places: places.map(place => ({ id: place.id, name: place.name, count: place.visits?.length || 0,
         select: () => selectPlace(place.id, { explore: true }) }))
     });
@@ -325,6 +338,30 @@
     detail.hidden = false;
     detail.scrollTop = 0;
     $('detail-title').focus({ preventScroll: true });
+  }
+
+  function confirmRemoval(title, description, apply, errorField) {
+    const dialog = $('delete-dialog');
+    pendingRemoval = {apply, errorField};
+    $('delete-title').textContent = $('confirm-delete').textContent = title;
+    $('delete-description').textContent = description;
+    dialog.returnValue = '';
+    dialog.showModal();
+  }
+
+  function confirmFootprintRemoval(places, title, description) {
+    const ids = places.map(place => place.id);
+    confirmRemoval(title, description + ' 手账和地点资料会保留，可在「旅行路线」恢复足迹。', async () => {
+      await data.setFootprintsHidden(ids, true);
+      closeDetail();
+      await refreshFootprints();
+      announce('已从地图移除 ' + ids.length + ' 处足迹。');
+    });
+  }
+
+  async function refreshFootprints() {
+    await refreshAtlas();
+    updates?.postMessage('footprints');
   }
 
   async function exploreLocation(place, {
@@ -375,7 +412,7 @@
 
   function selectPlace(id, { updateUrl = true, focusDetail = true, explore = false } = {}) {
     const place = findPlace(id);
-    if (!place || state.picking) return;
+    if (!place || state.picking || state.hiddenFootprints.has(id)) return;
     state.preview = null;
     setArtworkView(false);
     if (!map.showsLocation(place)) setMapScope('world');
@@ -455,7 +492,7 @@
     choices.replaceChildren();
     const query = $('place-query').value.trim();
     const terms = query.toLocaleLowerCase().split(/\s+/).filter(Boolean);
-    const hits = [...state.places].sort(byVisit).reverse().filter(place => {
+    const hits = mapPlaces().sort(byVisit).reverse().filter(place => {
       const trip = findTrip(place.tripId);
       const haystack = [place.name, place.nameEn, place.country, place.region, place.title, place.story, trip?.name].join(' ').toLocaleLowerCase();
       return terms.every(term => haystack.includes(term));
@@ -706,6 +743,7 @@
     const next = await data.listAtlas();
     state.trips = next.trips.sort((a, b) => b.createdAt.localeCompare(a.createdAt) || a.name.localeCompare(b.name));
     state.legacyPlaces = next.places;
+    state.hiddenFootprints = new Set(next.hiddenFootprints);
     reconcilePlaces();
   }
 
@@ -733,7 +771,7 @@
     }
     state.places = [...places.values()];
     if (state.filter && !findTrip(state.filter)) state.filter = '';
-    if (state.selected && !findPlace(state.selected)) closeDetail();
+    if (state.selected && (!findPlace(state.selected) || state.hiddenFootprints.has(state.selected))) closeDetail();
     renderStats();
     renderTrips();
     renderMap();
@@ -849,6 +887,24 @@
       }
     });
     $('clear-filter').addEventListener('click', () => filterTrip(''));
+    $('clear-footprints').addEventListener('click', () => {
+      const places = mapPlaces();
+      if (places.length) confirmFootprintRemoval(places, '清除地图足迹',
+        '地图和旅行路线中的 ' + places.length + ' 处足迹都会移除。');
+    });
+    $('restore-footprints').addEventListener('click', async event => {
+      const button = event.currentTarget;
+      button.disabled = true;
+      try {
+        await data.setFootprintsHidden(state.hiddenFootprints, false);
+        await refreshFootprints();
+        announce('已恢复地图足迹。');
+      } catch {
+        announce('足迹恢复失败，请重试。');
+      } finally {
+        button.disabled = false;
+      }
+    });
     $('zoom-in').addEventListener('click', () => map.zoom(1.35));
     $('zoom-out').addEventListener('click', () => map.zoom(1 / 1.35));
     $('reset-map').addEventListener('click', () => { closeDetail(); map.reset(); });
@@ -910,29 +966,36 @@
       }
     });
     if (typeof BroadcastChannel === 'function') {
-      const channel = new BroadcastChannel('travel-journal-changes');
-      channel.onmessage = () => refreshJournals().catch(() => announce('暂时无法读取手账。'));
+      updates = new BroadcastChannel('travel-journal-changes');
+      updates.onmessage = event => {
+        if (event.data === 'footprints') void refreshAtlas().then(applyAddress).catch(() => announce('暂时无法读取旅行足迹。'));
+        else void refreshJournals().catch(() => announce('暂时无法读取手账。'));
+      };
     }
     $('pick-location').addEventListener('click', () => startPicking(state.editing));
     $('cancel-pick').addEventListener('click', () => finishPicking());
     $('delete-place').addEventListener('click', () => {
       const target = state.editing;
       if (!target) return;
-      $('delete-description').textContent = target.visits?.some(book => book.location)
-        ? '将删除旧版地点资料，已保存的手账及其地图足迹仍可打开。'
-        : '「' + target.name + '」将从地图和旅行路线中移除。已有的手账仍可以从手账架打开。';
-      $('delete-dialog').returnValue = '';
-      $('delete-dialog').showModal();
+      const linkedLocation = Boolean(target.visits?.some(book => book.location));
+      confirmRemoval('删除地点', '「' + target.name + '」的旧版地点资料将删除，地图足迹将移除。已有的手账仍可从手账架打开。', async () => {
+        await data.deletePlace(target.id, linkedLocation);
+        $('place-dialog').close();
+        closeDetail();
+        await refreshFootprints();
+        announce('地点已删除。');
+      }, 'place-error');
     });
     $('delete-dialog').addEventListener('close', async () => {
-      if ($('delete-dialog').returnValue !== 'delete' || !state.editing) return;
+      const removal = pendingRemoval;
+      pendingRemoval = null;
+      if ($('delete-dialog').returnValue !== 'delete' || !removal) return;
       try {
-        await data.deletePlace(state.editing.id);
-        $('place-dialog').close();
-        await refreshAtlas();
-        announce('地点已删除。');
+        await removal.apply();
       } catch (error) {
-        formError('place-error', error.message || '地点删除失败。');
+        const message = error.message || '足迹移除失败，请重试。';
+        if (removal.errorField) formError(removal.errorField, message);
+        else announce(message);
       }
     });
     placeForm.addEventListener('submit', savePlace);

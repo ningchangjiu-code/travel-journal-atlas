@@ -88,6 +88,10 @@ function AtlasShell() {
             <section className="atlas-trips" id="trip-drawer" aria-label="旅行路线" hidden>
               <div className="trips-head"><button type="button" id="clear-filter" className="quiet-button" hidden>查看全部</button><button id="add-trip" className="quiet-button add-trip" type="button"><Icon name="plus"/>新建旅行</button></div>
               <div id="trip-list" className="trip-list"/>
+              <div className="footprint-actions">
+                <button type="button" id="clear-footprints" className="quiet-button footprint-remove" hidden>清除地图足迹</button>
+                <button type="button" id="restore-footprints" className="quiet-button" hidden>恢复已移除足迹</button>
+              </div>
             </section>
           </div>
         </div>
@@ -165,7 +169,7 @@ function AtlasDialogs() {
       <form method="dialog">
         <div className="dialog-heading"><h2 id="delete-title">删除地点</h2><button className="icon-button" type="submit" value="cancel" aria-label="关闭"><Icon name="close"/></button></div>
         <p id="delete-description"/>
-        <div className="dialog-actions"><button className="button button-outline" value="cancel" autoFocus>取消</button><button className="button button-brick" value="delete">删除地点</button></div>
+        <div className="dialog-actions"><button className="button button-outline" value="cancel" autoFocus>取消</button><button className="button button-brick" id="confirm-delete" value="delete">删除地点</button></div>
       </form>
     </dialog>
   </>;
@@ -184,11 +188,13 @@ type Memory = {
   createJournal: () => void;
   showStreets?: () => void;
   edit?: () => void;
+  remove?: () => void;
 };
 
 type PlaceGroup = {
   name: string;
   close: () => void;
+  remove: () => void;
   places: { id: string; name: string; count: number; select: () => void }[];
 };
 
@@ -198,7 +204,7 @@ function MemoryPicture({ src, name }: { src?: string; name: string }) {
   return <div className="detail-photo"><img src={src} alt={name} decoding="async" onError={() => markFailed(true)}/></div>;
 }
 
-function PlaceMemory({ name, photo, tripName, subtitle, title, story, coordinates, journals, close, createJournal, showStreets, edit }: Memory) {
+function PlaceMemory({ name, photo, tripName, subtitle, title, story, coordinates, journals, close, createJournal, showStreets, edit, remove }: Memory) {
   return <>
     <button type="button" className="icon-button detail-close" aria-label="关闭地点回忆" onClick={close}><Icon name="close"/></button>
     <MemoryPicture key={photo} src={photo} name={name}/>
@@ -227,12 +233,13 @@ function PlaceMemory({ name, photo, tripName, subtitle, title, story, coordinate
           <p>{coordinates}</p>
         </details>
         {edit && <button type="button" className="quiet-button" onClick={edit}><Icon name="edit"/>编辑旧地点</button>}
+        {remove && <button type="button" className="quiet-button footprint-remove" onClick={remove}>从地图移除</button>}
       </div>
     </div>
   </>;
 }
 
-function PlaceGroupMemory({ name, places, close }: PlaceGroup) {
+function PlaceGroupMemory({ name, places, close, remove }: PlaceGroup) {
   return <>
     <button type="button" className="icon-button detail-close" aria-label="关闭足迹" onClick={close}><Icon name="close"/></button>
     <div className="detail-body">
@@ -242,6 +249,9 @@ function PlaceGroupMemory({ name, places, close }: PlaceGroup) {
         {places.map(place => <button type="button" className="detail-row" key={place.id} onClick={place.select}>
           <Icon name="pin"/><span>{place.name}{place.count > 0 && <small>{place.count} 篇手账</small>}</span><Icon name="chevron"/>
         </button>)}
+      </div>
+      <div className="detail-actions">
+        <button type="button" className="quiet-button footprint-remove" onClick={remove}>移除此组足迹</button>
       </div>
     </div>
   </>;
