@@ -173,7 +173,13 @@ async function run(browserA, browserB, restart) {
     await b.locator('[title="小A · 在线"]').waitFor();
     const id = new URL(a.url()).searchParams.get('journal');
     assert.equal(new URL(b.url()).searchParams.get('journal'),id);
+    await a.locator('#book-view').waitFor({state:'visible'});
+    await a.locator('#book-loading').waitFor({state:'hidden'});
+    assert.equal(await a.locator('#book-edit-page').textContent(),'从这页开始创作');
+    await a.locator('#book-edit-page').click();
+    await a.locator('#book-view').waitFor({state:'hidden'});
     console.log('PASS offline letter waits in the account mailbox, an unrelated account is excluded, and acceptance opens the same book');
+    console.log('PASS a new travel journal opens as a Qbject book and continues in its original editor');
 
     phase='photo and text';
     const chooser = a.waitForEvent('filechooser');

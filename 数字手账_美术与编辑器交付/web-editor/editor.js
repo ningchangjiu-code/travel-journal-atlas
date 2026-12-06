@@ -63,6 +63,8 @@
   let assetLimit = 40;
   let browseMode = 'templates';
   let galleryObserver = null;
+  let galleryPreviewObserver = null;
+  let browseSearchTimer = 0;
   let suppressClickUntil = 0;
   let collaboration;
   let account;
@@ -72,6 +74,8 @@
   let bookFrameStarted = false;
   let bookMode = false;
   let requestedBookMode = params.get('book') === '1';
+  let showBookOnFirstEntry = false;
+  let bookStartIntro = false;
   let bookReady = false;
   let bookSyncBusy = false;
   let bookSyncAgain = false;
@@ -1582,6 +1586,8 @@
     $('return-to-editing').hidden=!bookMode;
     $('book-view-title').textContent=notebook?.title||'枝间手账';
     $('book-edit-page').disabled=!available;
+    $('book-edit-page').textContent=bookStartIntro?'从这页开始创作':'编辑这页';
+    $('book-view-eyebrow').textContent=bookStartIntro?'翻页看看你的手账，再从这里开始创作':'枝间 · DAYGROVE';
     if (available) bookPageLabel();
   }
 
@@ -1684,9 +1690,12 @@
       for(const input of properties.querySelectorAll('input,textarea'))finishField(input);
       if(drag?.moved)endInteraction({pointerId:drag.points.keys().next().value});
       await flushDraft();
+    } else {
+      bookStartIntro=false;
     }
     bookMode=enabled;
     document.body.classList.toggle('book-mode',enabled);
+    updateBookButton();
     $('book-view').hidden=!enabled;
     $('open-3d-book').hidden=enabled||!pages.length;
     $('return-to-editing').hidden=!enabled;
@@ -2092,6 +2101,7 @@
         const draft = await journalStore.save(journalId, notebookSnapshot(), {initialize:true});
         if (draft) restoreNotebook(openProject(draft));
         else throw new Error('手账未能自动保存');
+        showBookOnFirstEntry=true;
         report(photoSkipped ? '可从相框替换旅行照片' : '已创建手账，编辑会自动保存');
         const inviteFriend=params.get('inviteFriend');
         if(inviteFriend && service && await service.available()){
@@ -2123,8 +2133,10 @@
       unlockEditor(legacy || Boolean(canSave || collaboration));
       if (chooseTemplate) openBrowser('templates');
       updateBookButton();
-      if (requestedBookMode && !chooseTemplate && pages.length && (canSave || collaboration)) {
+      if ((requestedBookMode || showBookOnFirstEntry) && !chooseTemplate && pages.length && (canSave || collaboration)) {
         requestedBookMode=false;
+        bookStartIntro=showBookOnFirstEntry;
+        showBookOnFirstEntry=false;
         void setBookView(true,{updateHistory:false});
       }
     }
@@ -2239,8 +2251,13 @@
       browse.close();
       return;
     }
+    const firstPage=initialPage;
     addPage(model.createPage(template.id),'已新建「' + template.name + '」');
     browse.close();
+    if(firstPage){
+      bookStartIntro=true;
+      void setBookView(true);
+    }
   }
 
   function addPage(document, message, append = false) {
@@ -2332,6 +2349,18 @@
   }
 
   function templateTiles() {
+    const previewObserver = new IntersectionObserver(entries => {
+      for (const {target,isIntersecting} of entries) {
+        if (!isIntersecting || !target.isConnected) continue;
+        const preview=target.firstElementChild;
+        const template=model.templates.get(preview.dataset.templatePreview);
+        if (!template) continue;
+        paint(preview,model.createPreview(template.id));
+        galleryObserver?.observe(target);
+        previewObserver.unobserve(target);
+      }
+    },{root:$('browse-content'),rootMargin:'220px 0px'});
+    galleryPreviewObserver=previewObserver;
     const grid = element('div','template-grid');
     for (const template of catalog.templates) {
       if (styleFilter && !template.styles.includes(styleFilter)) continue;
@@ -2343,9 +2372,11 @@
       cover.setAttribute('aria-label','放大预览 · '+template.name);
       cover.addEventListener('click',()=>showTemplateDetail(template));
       const composition = element('div','page gallery-page');
-      paint(composition,model.createPreview(template.id));
+      composition.dataset.templatePreview=template.id;
+      composition.style.width=template.width+'px';
+      composition.style.height=template.height+'px';
       cover.append(composition);
-      galleryObserver.observe(cover);
+      previewObserver.observe(cover);
       const info = element('div','tile-meta');
       const heading=element('div','tile-heading');
       heading.append(element('h3','',template.name),element('small','',template.styles[0]));
@@ -2359,6 +2390,9 @@
   }
 
   function showTemplateDetail(template) {
+    galleryObserver?.disconnect();
+    galleryPreviewObserver?.disconnect();
+    galleryPreviewObserver=null;
     const detail=element('div','template-detail');
     detail.dataset.template=template.id;
     const cover=element('div','gallery-cover');
@@ -2392,7 +2426,12 @@
     search.placeholder=isAssets?'搜索素材名称、风格':'搜索模板名称、风格';
     search.setAttribute('aria-label',isAssets?'搜索素材':'搜索模板');
     search.value=searchFilter;
-    search.addEventListener('input',()=>{searchFilter=search.value;assetLimit=40;showTiles();});
+    search.addEventListener('input',()=>{
+      searchFilter=search.value;
+      assetLimit=40;
+      clearTimeout(browseSearchTimer);
+      browseSearchTimer=setTimeout(showTiles,110);
+    });
     const styles=element('select','collection-select');
     styles.setAttribute('aria-label','素材风格');
     styles.append(option('','全部风格'));
@@ -2498,6 +2537,10 @@
   }
 
   function showTiles() {
+    clearTimeout(browseSearchTimer);
+    browseSearchTimer=0;
+    galleryPreviewObserver?.disconnect();
+    galleryPreviewObserver=null;
     if(browseMode==='templates') {
       galleryObserver?.disconnect();
       const content=templateTiles();
@@ -2596,6 +2639,10 @@
     if (browse.open) return;
     galleryObserver?.disconnect();
     galleryObserver = null;
+    galleryPreviewObserver?.disconnect();
+    galleryPreviewObserver=null;
+    clearTimeout(browseSearchTimer);
+    browseSearchTimer=0;
   });
   $('undo').addEventListener('click',() => restoreHistory(undo,redo));
   $('redo').addEventListener('click',() => restoreHistory(redo,undo));
