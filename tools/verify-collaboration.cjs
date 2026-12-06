@@ -19,9 +19,16 @@ const register = async (page, label) => {
   await page.locator('#coauthor-name').fill('小' + label);
   await page.locator('#coauthor-password').fill(credentials);
   await page.getByRole('button',{name:'注册并登录'}).click();
-  await page.waitForFunction(name=>
-    document.querySelector('#journal-account')?.textContent.includes(name)
-    || document.querySelector('#opening-account')?.textContent.includes(name),'小'+label,{timeout:12000});
+  try {
+    await page.waitForFunction(name=>
+      document.querySelector('#journal-account')?.textContent.includes(name)
+      || document.querySelector('#opening-account')?.textContent.includes(name),'小'+label,{timeout:12000});
+  } catch (error) {
+    console.error('Registration did not update the account control:', label,
+      await page.locator('.coauthor-error').first().textContent({timeout:1000}).catch(() => ''),
+      await page.locator('body').innerText().then(value => value.slice(-500)).catch(() => ''));
+    throw error;
+  }
 };
 const signIn = async (page, label) => {
   await page.locator('#coauthor-login').fill(loginName(label));
@@ -97,12 +104,10 @@ async function run(browserA, browserB, restart) {
     await signIn(a,'A');
     await a.getByRole('button',{name:'小A · 已登录',exact:true}).waitFor();
     await a.getByRole('link',{name:'开始',exact:true}).click();
-    await a.waitForURL('**/atlas.html');
+    await a.waitForURL('**/atlas.html', {waitUntil:'commit'});
     await a.locator('#nav-journals').click();
     await a.locator('#journal-account').filter({hasText:'小A'}).waitFor();
-    await b.goto(origin + '/', {waitUntil:'domcontentloaded'});
-    await b.getByRole('link',{name:'开始',exact:true}).click();
-    await b.waitForURL('**/atlas.html');
+    await b.goto(origin + '/atlas.html', {waitUntil:'commit'});
     await b.getByRole('navigation',{name:'主导航'}).waitFor();
     await b.locator('#nav-journals').click();
     await b.locator('#journal-account').click();
@@ -111,9 +116,7 @@ async function run(browserA, browserB, restart) {
     await b.getByRole('button',{name:'退出登录',exact:true}).click();
     await b.waitForFunction(() => !localStorage.getItem('journal-collab-account'));
     assert.equal(await b.evaluate(async () => Boolean(await window.JournalCollab.user())),false);
-    await b.goto(origin + '/');
-    await b.getByRole('link',{name:'开始',exact:true}).click();
-    await b.waitForURL('**/atlas.html');
+    await b.goto(origin + '/atlas.html', {waitUntil:'commit'});
     await b.getByRole('navigation',{name:'主导航'}).waitFor();
     console.log('PASS independent account registration, logout, and offline recipient browser');
 
@@ -132,7 +135,7 @@ async function run(browserA, browserB, restart) {
     await a.locator('#journal-form input[name=title]').fill(title);
     await a.locator('#journal-form select[name=placeId]').selectOption(place.id);
     await a.locator('#save-journal').click();
-    await a.waitForURL('**/journal.html?journal=*');
+    await a.waitForURL(url => url.pathname.endsWith('/journal.html') && url.searchParams.has('journal'), {waitUntil:'commit'});
     await a.locator('#coauthor-open').click();
     const invitation=await inviteFriend(a,'B');
     assert.ok(invitation?.id);
@@ -144,9 +147,7 @@ async function run(browserA, browserB, restart) {
     const another = await browserA.newContext();
     try {
       const c = await another.newPage();
-      await c.goto(origin + '/');
-      await c.getByRole('link',{name:'开始',exact:true}).click();
-      await c.waitForURL('**/atlas.html');
+      await c.goto(origin + '/atlas.html', {waitUntil:'commit'});
       await c.locator('#nav-journals').click();
       await c.locator('#journal-account').click();
       await register(c,'C');
@@ -194,6 +195,7 @@ async function run(browserA, browserB, restart) {
     await paperText.fill('在信纸上写下共同的第一行');
     const paperTextId=await a.locator('#layers [aria-current="true"]').getAttribute('data-select');
     await until(b,([id])=>document.querySelector('[data-layer="'+id+'"]')?.textContent.includes('共同的第一行'),[paperTextId]);
+    await b.locator('#layers [data-select="'+paperTextId+'"]').filter({hasText:'信纸文字'}).waitFor();
     await paperText.blur();
     console.log('PASS photo, text, typed content on a paper element and server receipts');
 

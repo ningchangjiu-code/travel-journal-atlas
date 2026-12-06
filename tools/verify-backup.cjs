@@ -3,7 +3,7 @@
 const assert = require('node:assert/strict');
 const {DatabaseSync} = require('node:sqlite');
 const {spawnSync} = require('node:child_process');
-const {mkdtemp, mkdir, copyFile, writeFile, access, rm} = require('node:fs/promises');
+const {mkdtemp, mkdir, copyFile, writeFile, access, rm, utimes} = require('node:fs/promises');
 const path = require('node:path');
 const {tmpdir} = require('node:os');
 
@@ -33,14 +33,17 @@ async function run() {
     const now = new Date();
     const expired = path.join(backups, timestampedName(new Date(now.getTime() - retention - 60_000)));
     const recent = path.join(backups, timestampedName(new Date(now.getTime() - 60 * 60 * 1000)));
+    const expiredNginx = path.join(backups, 'nginx.oldBackup');
     const invalidName = path.join(backups, 'journals-2026-99-77T41-73-81-999Z.sqlite');
     const unrelated = path.join(backups, 'unrelated.txt');
     await Promise.all([
       copyFile(database, expired),
       copyFile(database, recent),
+      writeFile(expiredNginx, 'remove expired nginx config backup'),
       writeFile(invalidName, 'keep invalidly named file'),
       writeFile(unrelated, 'keep unrelated file')
     ]);
+    await utimes(expiredNginx, new Date(now.getTime() - retention - 60_000), new Date(now.getTime() - retention - 60_000));
 
     const result = spawnSync(process.execPath,
       [path.join(__dirname, '../deploy/travel-journal-backup.cjs'), database, backups],
@@ -49,9 +52,10 @@ async function run() {
 
     const created = result.stdout.trim().split(/\r?\n/).at(-1);
     await assert.rejects(access(expired));
+    await assert.rejects(access(expiredNginx));
     await Promise.all([access(recent), access(invalidName), access(unrelated), access(created)]);
     await Promise.all([assertDatabase(recent), assertDatabase(created)]);
-    console.log('PASS SQLite snapshot, integrity check, older-than-two-day deletion, and retention of valid recent or unrelated files');
+    console.log('PASS SQLite snapshot, integrity check, and deletion of expired database and Nginx backups while retaining recent or unrelated files');
   } finally {
     await rm(directory, {recursive:true, force:true});
   }

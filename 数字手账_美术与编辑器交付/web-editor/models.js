@@ -109,6 +109,7 @@ function createJournalModel(catalog) {
       seen.add(item.id);
       const layer = clone(base);
       layer.id = item.id;
+      if (blankType === 'text' && item.name === '信纸文字') layer.name = item.name;
       if (item.copyOf && lookups.has(item.copyOf)) layer.copyOf=item.copyOf;
       layer.x = numberIn(item.x,base.x,-template.width * 2,template.width * 2);
       layer.y = numberIn(item.y,base.y,-template.height * 2,template.height * 2);

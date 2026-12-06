@@ -35,7 +35,7 @@ GitHub Pages 发布前会自动安装锁定依赖并生成同源嵌入产物。�
 
 当前生产共创 API 由 systemd 管理，经 Nginx 转发至本机 Node 服务。配置见 [systemd 服务](deploy/travel-journal-atlas.service)和 [Nginx 路由](deploy/travel-journal-collab.nginx.conf)。SQLite 数据目录为 `/var/lib/travel-journal-atlas`，发布代码在 `/opt/travel-journal-atlas` 下按版本保留。 [共创 API 状态](https://www.qiuzheng.xyz/api/collab/config)
 
-生产备份通过 [systemd 定时器](deploy/travel-journal-backup.timer)和[备份服务](deploy/travel-journal-backup.service)每天创建一次。使用 SQLite 在线备份接口，将通过完整性检查的独立数据库保存在本机 `/var/backups/travel-journal-atlas`，超过 2 天的命名快照会在下一次备份时自动删除。可运行 `sudo systemctl start travel-journal-backup.service` 立即备份并清理过期快照。`node tools/verify-backup.cjs` 使用临时数据库验证创建、完整性检查与超过 2 天的过期快照清理。恢复演练应先将备份复制到隔离目录，用 `ATLAS_DATA_DIR` 指向该目录并以独立端口启动服务。备份与服务位于同一台主机。
+生产备份通过 [systemd 定时器](deploy/travel-journal-backup.timer)和[备份服务](deploy/travel-journal-backup.service)每天创建一次。使用 SQLite 在线备份接口，将通过完整性检查的独立数据库保存在本机 `/var/backups/travel-journal-atlas`，超过 2 天的数据库快照和安装过程遗留的 Nginx 配置快照会在下一次备份时自动删除。可运行 `sudo systemctl start travel-journal-backup.service` 立即备份并清理过期快照。`node tools/verify-backup.cjs` 使用临时数据库验证创建、完整性检查与超过 2 天的过期快照清理。恢复演练应先将备份复制到隔离目录，用 `ATLAS_DATA_DIR` 指向该目录并以独立端口启动服务。备份与服务位于同一台主机。
 
 可以运行 `node tools/verify-collaboration.cjs` 复测双账户共创。测试需要可载入的 Playwright 和本机安装的 Chrome、Edge。也可以用 `ATLAS_PLAYWRIGHT_MODULE` 指定 Playwright 的安装路径。默认使用临时服务和独立数据库，覆盖从信箱邀请到断线重连、冲突恢复和服务重启的流程。设置 `ATLAS_TEST_URL` 后，脚本会在指定站点创建测试账户和手账并验证公开站点的协作流程。
 
