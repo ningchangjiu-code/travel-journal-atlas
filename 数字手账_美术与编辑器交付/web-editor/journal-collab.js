@@ -312,11 +312,15 @@
       this.seen.set(user, Math.max(this.seen.get(user) ?? 0, revision));
     }
 
-    view() {
-      let result = structuredClone(this.base);
-      const optimistic = [...this.awaiting.values()].map(({entry}) => entry).concat(this.pending);
+    view(pageId) {
+      const optimistic = [...this.awaiting.values()].map(({entry}) => entry).concat(this.pending)
+        .filter(entry => !entry.conflict && !this.saving.has(entry.id));
+      const scoped = pageId && !optimistic.some(({op}) => op.kind === 'notebook');
+      // A scoped caller only consumes the requested page. Other pages are never mutated here.
+      let result = scoped ? {...this.base, pages:this.base.pages.map(page =>
+        page.id === pageId ? structuredClone(page) : page)} : structuredClone(this.base);
       for (const entry of optimistic) {
-        if (entry.conflict || this.saving.has(entry.id)) continue;
+        if (scoped && entry.op.page !== pageId) continue;
         try { result = JournalOperations.apply(result, entry.op); } catch {}
       }
       return result;

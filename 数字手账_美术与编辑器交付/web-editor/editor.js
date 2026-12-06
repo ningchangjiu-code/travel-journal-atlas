@@ -47,6 +47,7 @@
   let facingEntry;
   let facingDocument;
   let drag = null;
+  let gestureFrame = 0;
   let pendingImage = null;
   let fieldInHistory = null;
   let draftTimer = null;
@@ -115,6 +116,7 @@
   }
 
   function activate(entry, keepZoom = false) {
+    if (drag) endInteraction({pointerId:drag.points.keys().next().value},true);
     activeEntry = entry;
     doc = entry.document;
     undo = entry.undo;
@@ -524,6 +526,7 @@
     const layer = getLayer(id);
     const nextSlot = slot ?? (selected === id ? activeSlot : layer?.frame?.slots?.[0]?.id) ?? null;
     if (selected === id && activeSlot === nextSlot) return;
+    if (drag) endInteraction({pointerId:drag.points.keys().next().value},true);
     selected = id;
     activeSlot = nextSlot;
     cropMode = false;
@@ -1098,7 +1101,7 @@
     page.classList.toggle('is-cropping',cropMode);
     $('mobile-adjust').setAttribute('aria-pressed',String(Boolean(selected)));
     $('crop-finish').hidden=!cropMode;
-    if(layer)setGeometry(selectionBox,layer);
+    if(layer && (!drag?.moved || drag.layer !== layer)) setGeometry(selectionBox,layer);
   }
 
   function stickerHit(layer,node,event) {
@@ -1159,14 +1162,15 @@
 
   function guideLine(node,position,field) {
     node.hidden=position===undefined;
-    if(position!==undefined)node.style[field]=position+'px';
+    if(position!==undefined && node.style[field]!==position+'px')node.style[field]=position+'px';
   }
 
   function beginInteraction(event) {
     if (event.button !== 0) return;
-    const position=pointOnPage(event);
     if (drag) {
-      if (event.pointerType !== 'touch' || drag.pointerType !== 'touch' || drag.points.size!==1) return;
+      if (drag.pointerUp || event.pointerType !== 'touch' || drag.pointerType !== 'touch' || drag.points.size!==1) return;
+      flushGesture();
+      const position=pointOnPage(event);
       drag.points.set(event.pointerId,position);
       drag.phasePoints=[...drag.points.values()];
       drag.phaseOrigin=geometry.copy(drag.layer);
@@ -1184,12 +1188,13 @@
     if (id!==selected || (slot && slot!==activeSlot)) select(id,false,slot);
     const layer=getLayer(id);
     if(!layer)return;
+    const position=pointOnPage(event);
     const art=cropMode?visualCropTarget(layer,activeSlot):null;
     const state=art?photoState(layer,activeSlot):null;
     const crop=state?{...art,state,origin:{...state.crop}}:null;
     const template=currentTemplate();
     const center={x:layer.x+layer.w/2,y:layer.y+layer.h/2};
-    drag={layer,id,pointerType:event.pointerType,points:new Map([[event.pointerId,position]]),
+    drag={layer,id,pointerType:event.pointerType,points:new Map([[event.pointerId,position]]),moves:new Map(),
       phasePoints:[position],origin:geometry.copy(layer),phaseOrigin:geometry.copy(layer),crop,
       font:layer.type==='text'?layer.fontSize:null,
       mode:crop?'crop':handle?'resize':rotating?'rotate':'move',corner:handle?.dataset.corner.split(',').map(Number),
@@ -1198,16 +1203,32 @@
       limits:geometry.scaleLimits(layer,template.width,template.height)};
   }
 
+  function queueGesture(event) {
+    if (!drag?.points.has(event.pointerId) || drag.pointerUp) return;
+    drag.moves.set(event.pointerId,event);
+    drag.latestMove=event;
+    if (!gestureFrame) gestureFrame=requestAnimationFrame(flushGesture);
+  }
+
+  function flushGesture() {
+    cancelAnimationFrame(gestureFrame);
+    gestureFrame=0;
+    if (!drag?.moves.size) return;
+    const rect=page.getBoundingClientRect();
+    for (const [id,event] of drag.moves) {
+      drag.points.set(id,geometry.point((event.clientX-rect.left)/scale,(event.clientY-rect.top)/scale));
+    }
+    drag.moves.clear();
+    updateGesture(drag.latestMove);
+  }
+
   function updateGesture(event) {
-    if(!drag?.points.has(event.pointerId))return;
-    const current=pointOnPage(event);
-    drag.points.set(event.pointerId,current);
+    const current=drag.points.get(event.pointerId);
     const [first,second]=drag.phasePoints;
     const [a,b]=drag.points.values();
     const delta=geometry.minus(a,first);
     if(!drag.moved && geometry.length(delta)*scale<4 && !b)return;
     if (collaboration && !drag.hold) {
-      drag.latestMove = event;
       if (drag.waiting) return;
       const pending = drag;
       const op = layerOperation(pending.id);
@@ -1220,7 +1241,8 @@
         }
         pending.hold = hold;
         hold.inUse = true;
-        updateGesture(pending.latestMove);
+        if (pending.moves.size) flushGesture();
+        else updateGesture(pending.latestMove);
         if (pending.pointerUp) endInteraction(pending.pointerUp);
       }).catch(error => {
         if (drag === pending) drag = null;
@@ -1231,7 +1253,9 @@
     if(!drag.moved) {
       drag.moved=true;
       drag.before=structuredClone(collaboration ? drag.layer : doc);
-      visibleNodes.get(drag.id)?.classList.add('is-dragging');
+      const node=visibleNodes.get(drag.id);
+      node?.classList.add('is-dragging');
+      if (node && !drag.crop) node.style.willChange='transform';
       selectionBox.classList.add('is-working');
       try { page.setPointerCapture(event.pointerId); } catch {}
     }
@@ -1270,17 +1294,14 @@
     const adjusted=geometry.keepVisible(result,t.width,t.height,.25);
     Object.assign(drag.layer,adjusted);
     if(drag.font!==null && drag.mode!=='move')drag.layer.fontSize=geometry.limit(drag.font*drag.layer.w/drag.origin.w,10,240);
-    if(drag.mode==='move') {
-      setGeometry(visibleNodes.get(drag.id),drag.layer);
-    } else {
-      const {origin,layer}=drag;
-      const node=visibleNodes.get(drag.id);
-      node.style.left=layer.x+(layer.w-origin.w)/2+'px';
-      node.style.top=layer.y+(layer.h-origin.h)/2+'px';
-      node.style.transform='rotate('+layer.angle+'deg) scale('+layer.w/origin.w+','+layer.h/origin.h+')';
-    }
-    syncSelectionBox();
-    stageGesture(geometry.copy(drag.layer));
+    const {origin,layer}=drag;
+    const dx=layer.x-origin.x, dy=layer.y-origin.y;
+    visibleNodes.get(drag.id).style.transform=
+      'translate('+(dx+(layer.w-origin.w)/2)+'px,'+(dy+(layer.h-origin.h)/2)+'px) '
+      +'rotate('+layer.angle+'deg) scale('+layer.w/origin.w+','+layer.h/origin.h+')';
+    if (drag.mode==='move') selectionBox.style.transform='translate('+dx+'px,'+dy+'px) rotate('+layer.angle+'deg)';
+    else setGeometry(selectionBox,layer);
+    if (collaboration) stageGesture(geometry.copy(layer));
   }
 
   function stageGesture(preview) {
@@ -1293,6 +1314,10 @@
 
   function endInteraction(event,cancelled=false) {
     if(!drag?.points.has(event.pointerId))return;
+    if (cancelled) {
+      cancelAnimationFrame(gestureFrame);
+      gestureFrame=0;
+    } else flushGesture();
     if (drag.waiting && !drag.hold && !cancelled) {
       drag.pointerUp = event;
       return;
@@ -1308,12 +1333,18 @@
     }
     suppressClickUntil=performance.now()+130;
     const {layer,origin,crop,id}=finished;
-    visibleNodes.get(id)?.classList.remove('is-dragging');
+    const node=visibleNodes.get(id);
+    node?.classList.remove('is-dragging');
+    node?.style.removeProperty('will-change');
     if(cancelled) {
       Object.assign(layer,origin);
       if(finished.font!==null)layer.fontSize=finished.font;
       if(crop)crop.state.crop=crop.origin;
-      updateNode(id);
+      if (crop) updateNode(id);
+      else {
+        if (node) setGeometry(node,layer);
+        syncSelectionBox();
+      }
       if (finished.staged) collaboration.finishGesture(finished.staged, null, true);
       void collaboration?.release(finished.hold);
       coauthorMarks();
@@ -1325,11 +1356,15 @@
       const settled=geometry.keepVisible(layer,t.width,t.height);
       Object.assign(layer,settled);
     }
-    updateNode(id);
+    if (layer.w !== origin.w || layer.h !== origin.h) updateNode(id);
+    else {
+      setGeometry(visibleNodes.get(id),layer);
+      syncSelectionBox();
+    }
     if(!crop && (lastPosition.x!==layer.x || lastPosition.y!==layer.y) &&
       !matchMedia('(prefers-reduced-motion: reduce)').matches) {
       visibleNodes.get(id).animate(
-        [{left:lastPosition.x+'px',top:lastPosition.y+'px'},{left:layer.x+'px',top:layer.y+'px'}],
+        [{translate:(lastPosition.x-layer.x)+'px '+(lastPosition.y-layer.y)+'px'},{translate:'0px 0px'}],
         {duration:210,easing:'cubic-bezier(.16,1.25,.55,1)'});
     }
     const changed = (crop && Object.keys(crop.origin).some(key=>crop.state.crop[key]!==crop.origin[key]))
@@ -1351,7 +1386,7 @@
   }
 
   page.addEventListener('pointerdown',beginInteraction);
-  window.addEventListener('pointermove',updateGesture);
+  window.addEventListener('pointermove',queueGesture,{passive:true});
   window.addEventListener('pointerup',endInteraction);
   window.addEventListener('pointercancel',event=>endInteraction(event,true));
   page.addEventListener('click',(event) => {
@@ -1814,25 +1849,40 @@
     loadingParts.forEach(node => { node.inert = !unlocked; });
   }
 
-  function applySharedView() {
+  function applySharedView(op) {
     if (!collaboration.base) return;
-    const view = collaboration.view();
     const current = activeEntry.id;
-    if (!sharedReady || !view.pages.some(entry => entry.id === current)) {
-      sharedReady = true;
-      if (drag) endInteraction({pointerId:drag.points.keys().next().value},true);
-      restoreNotebook(openProject({...view,activeId:view.pages.some(entry => entry.id === current) ? current : view.activeId}));
+    const scoped = sharedReady && ['layer','layer-add','background','order'].includes(op?.kind)
+      ? pages.find(entry => entry.id === op.page) : null;
+    const view = collaboration.view(scoped?.id);
+    if (scoped && scoped !== activeEntry) {
+      const incoming = view.pages.find(entry => entry.id === scoped.id);
+      if (!incoming) return applySharedView();
+      scoped.document = incoming.document;
+      if (scoped === facingEntry) renderSpread();
+      coauthorMarks();
       return;
     }
-    const previous = new Map(pages.map(entry => [entry.id, entry]));
-    const previousPageIds = pages.map(entry => entry.id);
-    pages = view.pages.map(incoming => {
-      const existing = previous.get(incoming.id);
-      if (!existing) return pageEntry(incoming.document,incoming.id);
-      if (incoming.id !== current) existing.document = incoming.document;
-      return existing;
-    });
-    const incoming = view.pages.find(entry => entry.id === current).document;
+    const activeDocument = view.pages.find(entry => entry.id === current)?.document;
+    if (!sharedReady || !activeDocument) {
+      sharedReady = true;
+      if (drag) endInteraction({pointerId:drag.points.keys().next().value},true);
+      restoreNotebook(openProject({...view,activeId:activeDocument ? current : view.activeId}));
+      return;
+    }
+    if (!scoped) {
+      const previous = new Map(pages.map(entry => [entry.id, entry]));
+      const previousPageIds = pages.map(entry => entry.id);
+      pages = view.pages.map(incoming => {
+        const existing = previous.get(incoming.id);
+        if (!existing) return pageEntry(incoming.document,incoming.id);
+        if (incoming.id !== current) existing.document = incoming.document;
+        return existing;
+      });
+      if (!sameValue(previousPageIds,pages.map(entry => entry.id))
+        || activeDocument.templateId !== doc.templateId) renderPagePicker();
+    }
+    const incoming = activeDocument;
     if (incoming.templateId !== doc.templateId || !sameValue(incoming.background, doc.background)) {
       if (drag) endInteraction({pointerId:drag.points.keys().next().value},true);
       for (const input of properties.querySelectorAll('input,textarea')) finishField(input);
@@ -1840,18 +1890,23 @@
       renderAll();
       return;
     }
+    if (drag && !incoming.layers.some(layer => layer.id === drag.id)) {
+      endInteraction({pointerId:drag.points.keys().next().value},true);
+    }
     const wasSelected = selected;
     const before = new Map(doc.layers.map(layer => [layer.id, layer]));
     const oldIds = [...before.keys()];
+    const nextIds = new Set();
     const changed = [];
     doc.layers = incoming.layers.map(layer => {
+      nextIds.add(layer.id);
       const existing = before.get(layer.id);
       if (existing && (drag?.layer === existing || sameValue(existing,layer))) return existing;
       changed.push(layer.id);
       return layer;
     });
     for (const id of oldIds) {
-      if (doc.layers.some(layer => layer.id === id)) continue;
+      if (nextIds.has(id)) continue;
       visibleNodes.get(id)?.remove();
       visibleNodes.delete(id);
       if (id === selected) selected = null;
@@ -1874,11 +1929,11 @@
       renderInspector();
       if (wasSelected !== selected) collaboration.select(current, selected);
     }
-    if (!sameValue(previousPageIds,pages.map(entry => entry.id))) {
-      renderPagePicker();
+    if (!scoped) {
+      renderSpread();
+      sizePage();
     }
-    renderSpread();
-    sizePage();
+    if (scoped && !changed.length && !layerOrderChanged) return;
     selectionStyles();
     for (const [key,values] of peerPreviews) paintPeerPreview(key,values);
   }
@@ -1915,10 +1970,12 @@
         showTravelContext(collaboration.metadata);
       }
     }
-    if (message.type === 'snapshot' || message.type === 'change') {
+    if (message.type === 'snapshot' || (message.type === 'change' && message.op?.kind !== 'place')) {
       if (message.type === 'snapshot') peerPreviews.clear();
       if (message.op) peerPreviews.delete(operations.scope(message.op));
-      applySharedView();
+      applySharedView(message.op);
+      if (message.op?.page && ['layer','layer-add','background','order'].includes(message.op.kind)) touchBookPage(message.op.page);
+      else touchAllBookPages();
     }
     if (message.type === 'conflict') {
       if (message.op?.layer === selected && drag) endInteraction({pointerId:drag.points.keys().next().value},true);
@@ -1936,9 +1993,10 @@
     if (message.type === 'preview') {
       peerPreviews.set(message.key, message.values);
       paintPeerPreview(message.key, message.values);
-    } else coauthorMarks();
-    if ((message.type === 'snapshot' || message.type === 'change') && message.op?.kind !== 'place') touchAllBookPages();
-    $('coauthor-save').textContent = collaboration.status();
+    } else if (['presence','offline','membership'].includes(message.type)) coauthorMarks();
+    const status = $('coauthor-save');
+    const nextStatus = collaboration.status();
+    if (status.textContent !== nextStatus) status.textContent = nextStatus;
     $('coauthor-recovery').hidden = !collaboration.pending.some(entry => entry.conflict);
   }
 
