@@ -175,6 +175,22 @@ async function run() {
     assert.equal(await page.locator('#book-error').isVisible(),false);
     console.log('PASS existing page editor updates the same notebook page texture');
 
+    phase='cached page textures survive a short network outage';
+    await page.locator('#book-edit-page').click();
+    const savedTextureUpdates=await page.evaluate(()=>window.daygroveBookEvents.filter(event=>event.type==='PAGE_TEXTURE_READY').length);
+    await context.setOffline(true);
+    await page.locator('#add-text-layer').click();
+    await page.locator('#properties textarea').fill('离线仍能重新装订已缓存页面');
+    await page.locator('#properties textarea').press('Tab');
+    await page.locator('#open-3d-book').click();
+    await page.waitForFunction(count=>window.daygroveBookEvents.filter(event=>event.type==='PAGE_TEXTURE_READY').length>count,
+      savedTextureUpdates,{timeout:20000});
+    assert.equal(await page.locator('#book-error').isVisible(),false);
+    assert.equal(await page.evaluate(async id=>(await window.JournalStore.get(id)).snapshot.pages[0].document.layers
+      .some(layer=>layer.text==='离线仍能重新装订已缓存页面'),record.id),true);
+    await context.setOffline(false);
+    console.log('PASS cached images and page styles keep working through a temporary network outage');
+
     phase='responsive reading view, route exit and map return';
     await page.setViewportSize({width:390,height:844});
     await page.waitForTimeout(200);

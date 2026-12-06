@@ -1505,6 +1505,28 @@
     catch(error){bookAssetDataUrls.delete(source);throw error;}
   }
 
+  async function loadedImageDataUrl(image,base) {
+    const source=image.getAttribute('src');
+    try { return await bookAssetDataUrl(source,base); }
+    catch(error) {
+      if(!image.complete || !image.naturalWidth) throw error;
+      const canvas=element('canvas');
+      canvas.width=image.naturalWidth;
+      canvas.height=image.naturalHeight;
+      canvas.getContext('2d').drawImage(image,0,0);
+      const blob=await new Promise((resolve,reject)=>canvas.toBlob(value=>{
+        if(value)resolve(value);
+        else reject(new Error('已载入的手账图片无法转换'));
+      },'image/webp',.92));
+      return await new Promise((resolve,reject)=>{
+        const reader=new FileReader();
+        reader.onload=()=>resolve(reader.result);
+        reader.onerror=()=>reject(reader.error||new Error('已载入的手账图片无法读取'));
+        reader.readAsDataURL(blob);
+      });
+    }
+  }
+
   async function inlineCssUrls(css,base) {
     const matches=[...css.matchAll(/url\(\s*(['"]?)(.*?)\1\s*\)/g)];
     const resolved=await Promise.all(matches.map(async match=>{
@@ -1545,7 +1567,7 @@
     try {
       for (const image of canvasSource.querySelectorAll('img')) {
         if (image.getAttribute('src')) {
-          image.src=await bookAssetDataUrl(image.getAttribute('src'),document.baseURI);
+          image.src=await loadedImageDataUrl(image,document.baseURI);
           await image.decode();
         }
       }
