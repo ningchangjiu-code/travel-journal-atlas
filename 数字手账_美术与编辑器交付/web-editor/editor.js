@@ -1507,15 +1507,31 @@
 
   async function inlineCssUrls(css,base) {
     const matches=[...css.matchAll(/url\(\s*(['"]?)(.*?)\1\s*\)/g)];
-    const resolved=await Promise.all(matches.map(match=>bookAssetDataUrl(match[2].trim(),base)));
+    const resolved=await Promise.all(matches.map(async match=>{
+      const source=match[2].trim();
+      const url=new URL(source,base);
+      // Keep large same-origin fonts out of each page texture's base64 payload.
+      if (/\.(?:woff2?|ttf|otf)$/i.test(url.pathname)) return url.href;
+      try { return await bookAssetDataUrl(source,base); }
+      catch(error) {
+        if (url.origin===location.origin) return url.href;
+        throw error;
+      }
+    }));
     let result=css;
     for(const [index,match] of matches.entries())result=result.replace(match[0],'url('+JSON.stringify(resolved[index])+')');
     return result;
   }
 
   async function renderedPageTexture(documentModel) {
-    editorStylesheet ??= fetch('style.css').then(response => {
-      if (!response.ok) throw new Error('手账页面样式暂时无法读取');
+    editorStylesheet ??= Promise.resolve().then(async () => {
+      const link=[...document.querySelectorAll('link[rel="stylesheet"]')]
+        .find(item=>new URL(item.href).pathname.endsWith('/style.css'));
+      if(link?.sheet) {
+        try { return [...link.sheet.cssRules].map(rule=>rule.cssText).join('\n'); } catch {}
+      }
+      const response=await fetch('style.css',{cache:'force-cache'});
+      if(!response.ok) throw new Error('手账页面样式暂时无法读取');
       return response.text();
     });
     await document.fonts.ready;

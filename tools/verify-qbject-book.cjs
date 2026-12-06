@@ -103,6 +103,7 @@ async function run() {
   await page.addInitScript(()=>{
     window.daygroveBookEvents=[];
     window.daygroveBookSurfaces=[];
+    window.daygroveBookFontSources=[];
     let surfaceIndex=0;
     const originalCreateObjectURL=URL.createObjectURL.bind(URL);
     URL.createObjectURL=blob=>{
@@ -110,6 +111,7 @@ async function run() {
         const index=surfaceIndex++;
         void blob.text().then(source=>{
           window.daygroveBookSurfaces[index]=source.match(/<rect width="764" height="1080" fill="(#[0-9a-f]{6})"/i)?.[1]||'blank';
+          window.daygroveBookFontSources.push(...[...source.matchAll(/url\(["']?(https?:[^"')]+\.(?:woff2?|ttf|otf))(?:\?[^"')]*)?["']?\)/gi)].map(match=>match[1]));
         });
       }
       return originalCreateObjectURL(blob);
@@ -139,6 +141,9 @@ async function run() {
     assert.deepEqual(await page.evaluate(()=>window.daygroveBookEvents.filter(event=>event.type==='BOOK_READY').map(event=>event.pageCount)),[5]);
     assert.deepEqual(await page.evaluate(()=>window.daygroveBookSurfaces.slice(0,4)),['#fde6d7','#fde6d7','#dcebd9','#dde6f2'],
       'Each original Qbject paper receives its correctly ordered front and back texture');
+    assert.ok((await page.evaluate(()=>window.daygroveBookFontSources))
+      .some(source=>source.startsWith(server.origin+'/assets/brush.woff')),
+      'book textures keep the cached journal font available without embedding it in each SVG');
     console.log('PASS original Three.js book, first-page/front-back texture order and map entry');
 
     phase='turn a physical page and synchronize the displayed index';
