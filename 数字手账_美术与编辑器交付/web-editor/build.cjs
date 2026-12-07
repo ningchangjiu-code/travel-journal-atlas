@@ -33,6 +33,7 @@ const html = read('journal.html')
   .replace('<script src="models.js?v=collaboration"></script>',() => '<script>\n' + read('models.js') + '\n</script>')
   .replace('<script src="gestures.js"></script>',() => '<script>\n' + read('gestures.js') + '\n</script>')
   .replace('<script src="journal-store.js?v=collaboration"></script>',() => '<script>\n' + read('journal-store.js') + '\n</script>')
+  .replace('<script src="vendor/html2canvas.min.js"></script>',() => '<script>\n' + read('vendor/html2canvas.min.js') + '\n</script>')
   .replace(/  <script src="(?:journal-operations|journal-collab|journal-collab-ui|vendor\/qrcode-generator\.min)\.js"><\/script>\r?\n/g,'')
   .replace(/<script src="editor\.js(?:\?[^"\s]*)?"><\/script>/,() => '<script>\n' + read('editor.js') + '\n</script>')
   .replace('</body>','<script type="text/plain" id="font-license">\n' + license + '\n</script>\n</body>');

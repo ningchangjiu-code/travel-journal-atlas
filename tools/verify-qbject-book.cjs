@@ -38,22 +38,22 @@ async function stopServer() {
   await exit;
 }
 
-async function createTestJournal(page) {
+async function createTestJournal(page,{pageCount=5,title='枝间立体书浏览器测试'}={}) {
   await page.goto(server.origin+'/atlas.html#journals');
   await page.waitForFunction(()=>Boolean(window.AtlasData&&window.JournalStore),null,{timeout:15000});
-  const place=await page.evaluate(async () => {
+  const place=await page.evaluate(async title => {
     const trip=await window.AtlasData.createTrip({name:'3D 装订测试',color:'#697849'});
     const placeRecord=await window.AtlasData.savePlace({name:'枝间测试地点',country:'中国',tripId:trip.id,
       lat:25.274,lng:110.295,date:'2026-12-01',story:'同一份手账的真实页面纹理'});
     const meta=await window.JournalStore.create({placeId:placeRecord.id,placeName:placeRecord.name,
-      title:'枝间立体书浏览器测试',date:'2026-12-01',tripId:trip.id,templateId:'blank-paper',story:'来自枝间真实记录数据'});
+      title,date:'2026-12-01',tripId:trip.id,templateId:'blank-paper',story:'来自枝间真实记录数据'});
     return {id:meta.id,place:placeRecord.id};
-  });
+  },title);
   await page.addScriptTag({url:server.origin+'/preset.js'});
   await page.waitForFunction(()=>Boolean(window.JOURNAL_CATALOG),null,{timeout:15000});
-  await page.evaluate(async ({id}) => {
+  await page.evaluate(async ({id,pageCount}) => {
     const catalog=window.JOURNAL_CATALOG;
-    const pages=Array.from({length:5},(_,index)=>{
+    const pages=Array.from({length:pageCount},(_,index)=>{
       const palette=['#fde6d7','#dcebd9','#dde6f2','#f4e4b8','#e8ddf3'];
       const templateId=index===0&&catalog.templates.some(item=>item.id==='botany-travel')?'botany-travel':'blank-paper';
       const template=catalog.templates.find(item=>item.id===templateId)||catalog.templates[0];
@@ -78,8 +78,8 @@ async function createTestJournal(page) {
     });
     const snapshot={format:'journal-notebook',schemaVersion:1,activeId:pages[0].id,pages};
     if(!await window.JournalStore.save(id,snapshot))throw new Error('Test notebook did not persist');
-  },place);
-  return {...place,pageCount:5};
+  },{...place,pageCount});
+  return {...place,pageCount};
 }
 
 async function run() {
@@ -95,7 +95,7 @@ async function run() {
   const events=[];
   page.on('pageerror',error=>failures.push(error.stack||error.message));
   context.on('request',request=>{
-    if(/tboq-assets|\/video\/|\/img\/pages\//i.test(request.url()))excludedAssetRequests.push(request.url());
+    if(/tboq-assets|\/video\/|\/img\//i.test(request.url()))excludedAssetRequests.push(request.url());
   });
   page.on('response',response=>{
     if(response.url().includes('/vendor/qbject-book/')&&response.status()>=400)failures.push(response.status()+' '+response.url());
@@ -103,20 +103,35 @@ async function run() {
   await page.addInitScript(()=>{
     window.daygroveBookEvents=[];
     window.daygroveBookSurfaces=[];
-    window.daygroveBookFontSources=[];
+    window.daygroveBookInitSurfaceIds=[];
     let surfaceIndex=0;
     const originalCreateObjectURL=URL.createObjectURL.bind(URL);
     URL.createObjectURL=blob=>{
-      if(blob.type.includes('svg')){
+      if(blob.type==='image/png'){
         const index=surfaceIndex++;
-        void blob.text().then(source=>{
-          window.daygroveBookSurfaces[index]=source.match(/<rect width="764" height="1080" fill="(#[0-9a-f]{6})"/i)?.[1]||'blank';
-          window.daygroveBookFontSources.push(...[...source.matchAll(/url\(["']?(https?:[^"')]+\.(?:woff2?|ttf|otf))(?:\?[^"')]*)?["']?\)/gi)].map(match=>match[1]));
+        void createImageBitmap(blob).then(bitmap=>{
+          const canvas=document.createElement('canvas');
+          canvas.width=bitmap.width;
+          canvas.height=bitmap.height;
+          const context=canvas.getContext('2d');
+          context.drawImage(bitmap,0,0);
+          const pixels=context.getImageData(0,0,bitmap.width,bitmap.height).data;
+          let darkPixels=0;
+          for(let y=0;y<bitmap.height;y+=5){
+            for(let x=0;x<bitmap.width;x+=5){
+              const offset=(y*bitmap.width+x)*4;
+              if(pixels[offset]<125&&pixels[offset+1]<135&&pixels[offset+2]<125)darkPixels++;
+            }
+          }
+          window.daygroveBookSurfaces[index]={type:blob.type,width:bitmap.width,height:bitmap.height,darkPixels};
+          bitmap.close();
         });
       }
       return originalCreateObjectURL(blob);
     };
     window.addEventListener('message',event=>{
+      if(event.origin===location.origin&&event.data?.type==='INIT_BOOK'&&Array.isArray(event.data.surfaces))
+        window.daygroveBookInitSurfaceIds=event.data.surfaces.map(surface=>surface.id);
       if(event.origin===location.origin&&event.source===document.querySelector('#qbject-book-frame')?.contentWindow)
         window.daygroveBookEvents.push(event.data);
     });
@@ -135,15 +150,21 @@ async function run() {
     const frame=page.frameLocator('#qbject-book-frame');
     await frame.locator('canvas.flipbook-canvas').waitFor({timeout:20000});
     await page.waitForFunction(()=>window.daygroveBookEvents.some(event=>event.type==='BOOK_READY'),null,{timeout:30000});
-    await page.waitForFunction(()=>window.daygroveBookSurfaces.filter(Boolean).length>=6,null,{timeout:10000});
+    await page.waitForFunction(()=>window.daygroveBookSurfaces.filter(Boolean).length===5,null,{timeout:10000});
     assert.equal(await page.locator('#book-error').isVisible(),false);
     assert.match(await page.locator('#book-page-label').textContent(),/1\s*[-–]\s*2\s*\/\s*5/);
     assert.deepEqual(await page.evaluate(()=>window.daygroveBookEvents.filter(event=>event.type==='BOOK_READY').map(event=>event.pageCount)),[5]);
-    assert.deepEqual(await page.evaluate(()=>window.daygroveBookSurfaces.slice(0,4)),['#fde6d7','#fde6d7','#dcebd9','#dde6f2'],
-      'Each original Qbject paper receives its correctly ordered front and back texture');
-    assert.ok((await page.evaluate(()=>window.daygroveBookFontSources))
-      .some(source=>source.startsWith(server.origin+'/assets/brush.woff')),
-      'book textures keep the cached journal font available without embedding it in each SVG');
+    const textureDetails=await page.evaluate(()=>window.daygroveBookSurfaces);
+    assert.ok(textureDetails.every(texture=>texture.type==='image/png'&&texture.width===764&&texture.height===1080),
+      'Each journal page is rasterized at the book texture dimensions');
+    assert.ok(textureDetails.every(texture=>texture.darkPixels>5),
+      'The generated textures contain rendered page content: '+JSON.stringify(textureDetails));
+    const bookFrameWindow=page.frames().find(candidate=>candidate.url().endsWith('/vendor/qbject-book/embedded.html'));
+    assert.deepEqual(await bookFrameWindow.evaluate(()=>window.daygroveBookInitSurfaceIds),
+      ['book-page-1','book-page-2','book-page-3','book-page-4','book-page-5'],
+      'The adapter receives each page once and in notebook order');
+    assert.equal(await page.evaluate(()=>typeof window.html2canvas),'function',
+      'The journal loads its local page renderer before the editor');
     console.log('PASS original Three.js book, first-page/front-back texture order and map entry');
 
     phase='turn a physical page and synchronize the displayed index';
@@ -166,6 +187,10 @@ async function run() {
 
     phase='edit a notebook page in the existing editor and refresh its 3D texture';
     await page.locator('#book-edit-page').click();
+    assert.equal(await page.locator('#spread-view').getAttribute('aria-pressed'),'false',
+      'The existing editor opens on one page by default');
+    assert.equal(await page.locator('#facing-leaf').isVisible(),false,
+      'A new page does not show an unrelated blank facing page');
     await page.locator('#add-text-layer').click();
     await page.locator('#properties textarea').fill('纹理更新验证 · 橘子汽水');
     await page.locator('#properties textarea').press('Tab');
@@ -173,6 +198,8 @@ async function run() {
     await page.locator('#open-3d-book').click();
     await page.waitForFunction(()=>window.daygroveBookEvents.some(event=>event.type==='PAGE_TEXTURE_READY'),null,{timeout:12000});
     assert.equal(await page.locator('#book-error').isVisible(),false);
+    assert.equal(await page.evaluate(()=>window.daygroveBookEvents.findLast(event=>event.type==='PAGE_TEXTURE_READY')?.pageIndex),2,
+      'Editing the first journal page updates the first interior page texture');
     console.log('PASS existing page editor updates the same notebook page texture');
 
     phase='cached page textures survive a short network outage';
@@ -219,6 +246,18 @@ async function run() {
     assert.equal(await page.locator('#book-error').isVisible(),false);
     assert.deepEqual(failures,[],failures.join('\n'));
     console.log('PASS handbook-shelf entry, refreshed local document recovery and WebGL reinitialization');
+
+    phase='single-page notebook and first interior sheet';
+    const singlePage=await createTestJournal(page,{pageCount:1,title:'枝间单页装订测试'});
+    await page.goto(server.origin+'/journal.html?journal='+encodeURIComponent(singlePage.id)+'&book=1');
+    const singleFrame=page.frameLocator('#qbject-book-frame');
+    await singleFrame.locator('canvas.flipbook-canvas').waitFor({timeout:30000});
+    await page.waitForFunction(()=>window.daygroveBookEvents.some(event=>event.type==='BOOK_READY'),null,{timeout:30000});
+    await page.waitForFunction(()=>window.daygroveBookSurfaces.filter(Boolean).length===1,null,{timeout:10000});
+    assert.equal(await page.locator('#book-error').isVisible(),false);
+    assert.deepEqual(await page.evaluate(()=>window.daygroveBookEvents.filter(event=>event.type==='BOOK_READY').map(event=>event.pageCount)),[1]);
+    assert.match(await page.locator('#book-page-label').textContent(),/1\s*\/\s*1/);
+    console.log('PASS a single journal page opens on the 3D book interior');
 
     phase='standalone Qbject 3D book engine';
     const standalone=await context.newPage();

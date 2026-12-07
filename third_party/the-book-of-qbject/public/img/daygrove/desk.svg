@@ -1,20 +1,30 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="2200" height="1500" viewBox="0 0 2200 1500">
 	<defs>
 		<linearGradient id="desk" x2="0" y2="1">
-			<stop stop-color="#e9e5d8" />
-			<stop offset=".54" stop-color="#ded9cb" />
-			<stop offset="1" stop-color="#d2cdbf" />
+			<stop stop-color="#d8d0bd" />
+			<stop offset=".54" stop-color="#c7bda7" />
+			<stop offset="1" stop-color="#b9ad96" />
 		</linearGradient>
-		<radialGradient id="light" cx="50%" cy="42%" r="72%">
-			<stop stop-color="#faf7ec" stop-opacity=".72" />
-			<stop offset="1" stop-color="#faf7ec" stop-opacity="0" />
+		<radialGradient id="light" cx="50%" cy="38%" r="78%">
+			<stop stop-color="#f8f4e7" stop-opacity=".42" />
+			<stop offset="1" stop-color="#f8f4e7" stop-opacity="0" />
 		</radialGradient>
-		<pattern id="grain" width="240" height="120" patternUnits="userSpaceOnUse">
-			<path d="M0 24h240M0 87h240" stroke="#8c866f" stroke-opacity=".035" />
-			<path d="M24 0v120M179 0v120" stroke="#fffdf6" stroke-opacity=".06" />
+		<pattern id="grain" width="520" height="260" patternUnits="userSpaceOnUse">
+			<path d="M0 28h520M0 104h520M0 231h520" stroke="#625840" stroke-opacity=".07" />
+			<path d="M0 32h520M0 108h520M0 235h520" stroke="#fffdf6" stroke-opacity=".28" />
+			<path d="M18 63c86-15 153 17 246 2s159-3 256-16M-42 175c112-13 185 17 278 3s166-7 326-18" fill="none" stroke="#766b50" stroke-opacity=".095" />
+			<path d="M28 83c74-7 126 11 207 0s155-14 234-5M-18 199c83-10 168 14 239 1s171-13 289-6" fill="none" stroke="#fffdf6" stroke-opacity=".18" />
+			<ellipse cx="352" cy="153" rx="28" ry="8" fill="none" stroke="#74694e" stroke-opacity=".07" />
+			<ellipse cx="352" cy="153" rx="14" ry="4" fill="none" stroke="#74694e" stroke-opacity=".055" />
+		</pattern>
+		<pattern id="planks" width="2200" height="375" patternUnits="userSpaceOnUse">
+			<path d="M0 0h2200M0 3h2200" stroke="#75694f" stroke-opacity=".12" />
+			<path d="M0 5h2200" stroke="#fffdf6" stroke-opacity=".35" />
+			<path d="M0 374h2200" stroke="#fffdf6" stroke-opacity=".18" />
 		</pattern>
 	</defs>
 	<rect width="2200" height="1500" fill="url(#desk)" />
 	<rect width="2200" height="1500" fill="url(#light)" />
+	<rect width="2200" height="1500" fill="url(#planks)" />
 	<rect width="2200" height="1500" fill="url(#grain)" />
 </svg>

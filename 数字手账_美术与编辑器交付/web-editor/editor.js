@@ -43,7 +43,7 @@
   const geometry = journalGestures;
   let zoomMode = 'fit';
   let scale = 1;
-  let spread = !matchMedia('(max-width: 760px)').matches;
+  let spread = false;
   let facingEntry;
   let facingDocument;
   let drag = null;
@@ -84,13 +84,13 @@
   let bookCurrentPage = 0;
   let bookSyncTimer = 0;
   let bookWorkerSurfaceCount = 0;
+  let bookSurfaceOrder = [];
   let bookLoadedSurfaceCount = -1;
   let bookTextureSequence = 0;
   let bookRevisions = new Map();
   let bookSyncedRevisions = new Map();
   const bookTextureUrls = new Set();
   const bookPendingTextures = new Map();
-  let editorStylesheet;
   const bookAssetDataUrls = new Map();
   const bookFrame = $('qbject-book-frame');
   const fieldSessions = new WeakMap();
@@ -1546,20 +1546,12 @@
   }
 
   async function renderedPageTexture(documentModel) {
-    editorStylesheet ??= Promise.resolve().then(async () => {
-      const link=[...document.querySelectorAll('link[rel="stylesheet"]')]
-        .find(item=>new URL(item.href).pathname.endsWith('/style.css'));
-      if(link?.sheet) {
-        try { return [...link.sheet.cssRules].map(rule=>rule.cssText).join('\n'); } catch {}
-      }
-      const response=await fetch('style.css',{cache:'force-cache'});
-      if(!response.ok) throw new Error('手账页面样式暂时无法读取');
-      return response.text();
-    });
     await document.fonts.ready;
     const template = model.templates.get(documentModel.templateId);
     if (!template) throw new Error('这页手账的模板无法读取');
+    if (typeof window.html2canvas !== 'function') throw new Error('手账页面渲染器未加载，请刷新页面后重试');
     const canvasSource = element('div','page book-page-texture');
+    canvasSource.id='book-texture-capture';
     canvasSource.setAttribute('aria-hidden','true');
     paint(canvasSource,documentModel);
     Object.assign(canvasSource.style,{position:'fixed',left:'-24000px',top:'0',visibility:'hidden',pointerEvents:'none'});
@@ -1574,25 +1566,46 @@
       for (const node of canvasSource.querySelectorAll('[style]')) {
         node.style.cssText=await inlineCssUrls(node.style.cssText,document.baseURI);
       }
-      const stylesheet=await inlineCssUrls(await editorStylesheet,absoluteBookUrl('style.css'));
-      const pageImage=canvasSource.cloneNode(true);
-      pageImage.style.removeProperty('position');
-      pageImage.style.removeProperty('left');
-      pageImage.style.removeProperty('top');
-      pageImage.style.removeProperty('visibility');
-      pageImage.style.removeProperty('pointer-events');
-      const serializedPage=new XMLSerializer().serializeToString(pageImage);
-      const body='<div xmlns="http://www.w3.org/1999/xhtml" style="width:'+template.width+'px;height:'+template.height+'px;overflow:hidden;">'
-        +'<style>'+stylesheet+'</style>'+serializedPage+'</div>';
+      const pageCanvas=await window.html2canvas(canvasSource,{
+        backgroundColor:null,
+        logging:false,
+        scale:1,
+        width:template.width,
+        height:template.height,
+        windowWidth:template.width,
+        windowHeight:template.height,
+        onclone(clonedDocument){
+          const capture=clonedDocument.getElementById(canvasSource.id);
+          if(!capture)return;
+          for(let ancestor= capture;ancestor;ancestor=ancestor.parentElement) {
+            ancestor.style.setProperty('visibility','visible','important');
+          }
+          Object.assign(capture.style,{
+            display:'block',
+            position:'relative',
+            left:'0px',
+            top:'0px',
+            transform:'none',
+            width:template.width+'px',
+            height:template.height+'px'
+          });
+        }
+      });
       const cssScale=764/template.width;
       const imageHeight=template.height*cssScale;
       const imageTop=(1080-imageHeight)/2;
-      const svg='<svg xmlns="http://www.w3.org/2000/svg" xmlns:xhtml="http://www.w3.org/1999/xhtml" width="764" height="1080" viewBox="0 0 764 1080">'
-        +'<rect width="764" height="1080" fill="'+documentModel.background.color+'"/>'
-        +'<foreignObject x="0" y="'+imageTop+'" width="764" height="'+imageHeight+'">'
-        +'<div xmlns="http://www.w3.org/1999/xhtml" style="width:'+template.width+'px;height:'+template.height+'px;transform:scale('+cssScale+');transform-origin:top left;">'
-        +body.slice(body.indexOf('>')+1,body.lastIndexOf('</div>'))+'</div></foreignObject></svg>';
-      return new Blob([svg],{type:'image/svg+xml;charset=utf-8'});
+      const texture=element('canvas');
+      texture.width=764;
+      texture.height=1080;
+      const context=texture.getContext('2d');
+      if(!context)throw new Error('手账页面纹理无法生成');
+      context.fillStyle=documentModel.background.color;
+      context.fillRect(0,0,texture.width,texture.height);
+      context.drawImage(pageCanvas,0,imageTop,texture.width,imageHeight);
+      return await new Promise((resolve,reject)=>texture.toBlob(blob=>{
+        if(blob)resolve(blob);
+        else reject(new Error('手账页面纹理无法导出'));
+      },'image/png'));
     } finally {
       canvasSource.remove();
     }
@@ -1658,9 +1671,9 @@
       const blob=await renderedPageTexture(entrySnapshot[index].document);
       const source=createUrl(blob);
       surfaces.push({id:entrySnapshot[index].id,source});
-      if(index===0) surfaces.unshift({id:entrySnapshot[0].id,source:createUrl(blob)});
     }
     bookWorkerSurfaceCount=entrySnapshot.length;
+    bookSurfaceOrder=entrySnapshot.map(entry=>entry.id);
     bookSyncedRevisions=new Map(entrySnapshot.map(entry=>[entry.id,bookRevisions.get(entry.id)??0]));
     postBookMessage('INIT_BOOK',{surfaces});
   }
@@ -1669,7 +1682,8 @@
     if (!bookMode || !bookFrameReady || !pages.length) return;
     if(bookSyncBusy){bookSyncAgain=true;return;}
     const currentPages=pages.map(entry=>({id:entry.id,document:entry.document}));
-    const structureChanged=currentPages.length!==bookWorkerSurfaceCount;
+    const structureChanged=currentPages.length!==bookWorkerSurfaceCount
+        ||currentPages.some((entry,index)=>entry.id!==bookSurfaceOrder[index]);
     const changed=structureChanged?currentPages:currentPages.filter(entry=>
       (bookRevisions.get(entry.id)??0)!==(bookSyncedRevisions.get(entry.id)??-1));
     if(!changed.length && !bookTextureChanged)return;
@@ -1708,8 +1722,7 @@
           bookPendingTextures.set(updateId,source);
           postBookMessage('UPDATE_PAGE',{pageIndex:textureIndex,source,updateId});
         };
-        updateSurface(pageIndex+2);
-        if(pageIndex===0)updateSurface(0);
+        updateSurface(2+pageIndex*2);
         bookSyncedRevisions.set(entry.id,revisions.get(entry.id));
       }
       bookTextureChanged=false;

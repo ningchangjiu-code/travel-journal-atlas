@@ -12,7 +12,7 @@ body,
 }
 
 body {
-	background: #e8e5d9;
+	background: #c8bea8;
 }
 
 #flipbook-container {
@@ -38,7 +38,7 @@ body {
 #flipbook-container > .intro-overlay {
 	position: absolute;
 	inset: 0;
-	background: #e8e5d9;
+	background: #c8bea8;
 }
 
 #flipbook-container .centered-box {

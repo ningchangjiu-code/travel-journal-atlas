@@ -28,11 +28,14 @@ function isBookMessage(value: unknown): value is BookMessage {
 	const message = value as Record<string, unknown>;
 	if (typeof message.type !== "string" || !/^(INIT_BOOK|UPDATE_BOOK|UPDATE_PAGE|TURN_PAGE|PAUSE_BOOK|RESUME_BOOK)$/.test(message.type)) return false;
 	if (typeof message.bookId !== "string" || !/^[a-z0-9-]{1,96}$/i.test(message.bookId)) return false;
-	if (message.pageIndex !== undefined && (!Number.isInteger(message.pageIndex) || (message.pageIndex as number) < 0 || (message.pageIndex as number) > 252)) return false;
+	if (message.pageIndex !== undefined) {
+		const maxIndex = message.type === "UPDATE_PAGE" ? 503 : 249;
+		if (!Number.isInteger(message.pageIndex) || (message.pageIndex as number) < 0 || (message.pageIndex as number) > maxIndex) return false;
+	}
 	if (message.pageCount !== undefined && (!Number.isInteger(message.pageCount) || (message.pageCount as number) < 1 || (message.pageCount as number) > 250)) return false;
 	if (message.updateId !== undefined && (typeof message.updateId !== "string" || !/^[a-z0-9-]{1,40}$/.test(message.updateId))) return false;
 	if (message.source !== undefined && (typeof message.source !== "string" || message.source.length > 4096)) return false;
-		if (message.surfaces !== undefined && (!Array.isArray(message.surfaces) || message.surfaces.length < 2 || message.surfaces.length > 251)) return false;
+	if (message.surfaces !== undefined && (!Array.isArray(message.surfaces) || message.surfaces.length < 1 || message.surfaces.length > 250)) return false;
 	return !Array.isArray(message.surfaces) || message.surfaces.every((surface) =>
 		!!surface && typeof surface.id === "string" && /^[a-z0-9-]{1,96}$/i.test(surface.id)
 		&& typeof surface.source === "string" && surface.source.length <= 4096);
@@ -69,7 +72,7 @@ export function initializeBookAdapter(options: AdapterOptions): void {
 			publish("BOOK_ERROR", { message: "手账页的纹理地址无效" });
 			return;
 		}
-		if (surfaces.length < 2 || surfaces.length > 251) {
+		if (surfaces.length < 1 || surfaces.length > 250) {
 			publish("BOOK_ERROR", { message: "手账页没有正确配成纸张正反面" });
 			return;
 		}
@@ -85,11 +88,16 @@ export function initializeBookAdapter(options: AdapterOptions): void {
 		ready = false;
 
 		const texturePages = surfaces.map(({ source }) => source);
-		const contentPageCount = surfaces.length - 1;
+		const contentPageCount = texturePages.length;
 		const interior = localAsset("page.svg");
-		const allPages = [texturePages[0], interior, ...texturePages];
-		if (allPages.length % 2 !== 0) allPages.push(interior);
-		allPages.push(interior, interior);
+		const cover = localAsset("cover.svg");
+		const allPages = [
+			cover,
+			interior,
+			...texturePages.flatMap((source) => [source, interior]),
+			interior,
+			cover,
+		];
 		const edgeCoverLR = localAsset("edge.svg");
 		const edgeCoverTB = localAsset("edge.svg");
 		const edgeSpineTB = localAsset("edge.svg");

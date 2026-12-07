@@ -735,7 +735,11 @@ button.gallery-cover:hover { transform:translateY(-2px); box-shadow:0 8px 14px #
 .appbar .primary:hover:enabled, .control-button.primary:hover:enabled { background: #315143; }
 .library-pane, .inspector, .deskbar, .mobile-dock { background: #f8f3e9; }
 body[data-panel="layers"] .library-pane, body[data-panel="adjust"] .inspector { background: #f8f3e9; }
-.desk { background: radial-gradient(ellipse at 45% 20%, #f5efdf, #e7e3d3 88%); }
+.desk {
+  background:
+    repeating-linear-gradient(2deg, transparent 0 66px, #5e574318 67px, transparent 69px 142px),
+    radial-gradient(ellipse at 50% 38%, #e3ddcb 0, #c8bea8 100%);
+}
 #atlas-return:not([hidden]) {
   display: inline-flex; align-items: center; gap: 5px; min-height: 34px; padding: 5px 9px;
   border: 1px solid var(--line); border-radius: 6px; color: var(--olive); text-decoration: none;
@@ -774,7 +778,7 @@ body[data-panel="layers"] .library-pane, body[data-panel="adjust"] .inspector { 
 .book-view-navigation { display:flex; flex:0 0 auto; align-items:center; gap:8px; color:#666650; font-size:12px; }
 .book-view-navigation .control-button { min-width:36px; min-height:34px; }
 .book-view-navigation #book-page-label { min-width:58px; text-align:center; }
-.book-stage { position:relative; min-height:0; overflow:hidden; background:#e8e5d9; }
+.book-stage { position:relative; min-height:0; overflow:hidden; background:#c8bea8; }
 #qbject-book-frame { display:block; width:100%; height:100%; border:0; overflow:hidden; }
 .book-loading, .book-error {
   position:absolute; inset:0; display:flex; align-items:center; justify-content:center; gap:12px;
