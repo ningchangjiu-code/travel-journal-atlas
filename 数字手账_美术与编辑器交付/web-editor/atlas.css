@@ -33,7 +33,7 @@ h1, h2, h3, p { margin: 0; }
 .icon { width: 1.2em; height: 1.2em; flex: 0 0 auto; fill: none; stroke: currentColor; stroke-width: 1.45; stroke-linejoin: round; stroke-linecap: round; vertical-align: middle; }
 
 .atlas-header { position: absolute; inset: 0 0 auto; z-index: 15; pointer-events: none; }
-.header-inner { margin-inline: var(--edge); min-height: 78px; display: grid; grid-template-columns: 1fr auto 1fr; gap: 16px; align-items: center; }
+.header-inner { margin: 12px var(--edge) 0; min-height: 64px; display: grid; grid-template-columns: 1fr auto 1fr; gap: 16px; align-items: center; padding: 0 18px; border: 1px solid #63796a42; border-radius: 6px; background: #f8f4e8e8; box-shadow: 0 5px 18px #2c473312; backdrop-filter: blur(12px); }
 .atlas-brand, .page-nav, .header-action { pointer-events: auto; }
 .atlas-brand { display: inline-flex; justify-self: start; align-items: center; gap: 12px; white-space: nowrap; }
 .atlas-brand strong { font: 700 20px/1 var(--serif); letter-spacing: .16em; }
@@ -90,14 +90,21 @@ h1, h2, h3, p { margin: 0; }
 .atlas-intro .intro-text { writing-mode: vertical-rl; text-orientation: upright; color: #50664f; margin-top: 20px; padding-inline-start: 16px; border-inline-start: 1px solid #8f9c7c89; font: 600 clamp(11px, .91vw, 14px)/1.27 var(--serif); letter-spacing: .12em; }
 .is-focused .atlas-intro, .is-picking .atlas-intro { opacity: 0; transform: translateY(-9px); visibility: hidden; }
 
-.map-tools { position: absolute; z-index: 7; top: 93px; right: var(--edge); }
+.map-discovery { position: absolute; z-index: 7; top: 88px; right: var(--edge); display: flex; align-items: center; gap: 8px; }
+.map-discovery .map-scope { position: static; }
+.city-browser { position: relative; display: flex; align-items: center; gap: 6px; min-height: 40px; padding: 0 10px; border: 1px solid #657d654a; border-radius: 4px; color: #425d51; background: #faf9ece9; font-size: 12px; backdrop-filter: blur(6px); }
+.city-browser[hidden] { display: none; }
+.city-browser .icon { width: 15px; }
+.city-browser .icon:last-child { width: 12px; }
+.city-browser select { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
+.map-tools { position: relative; }
 .map-search-button, .map-controls button, .atlas-index-toggle {
   display: flex; align-items: center; justify-content: center; gap: 8px;
   color: var(--ink); background: #faf9ece9; border: 1px solid #657d654a; backdrop-filter: blur(6px);
 }
-.map-search-button, .atlas-index-toggle { min-height: 39px; padding: 7px 12px; border-radius: 4px; font-size: 12px; }
+.map-search-button, .atlas-index-toggle { min-height: 44px; padding: 8px 14px; border-radius: 4px; font-size: 12px; }
 .map-search-button .icon, .atlas-index-toggle .icon { color: #526e5f; }
-.map-search-button:hover, .map-controls button:hover, .atlas-index-toggle:hover { background: #f0f5e9; }
+.map-search-button:hover, .map-controls button:hover, .atlas-index-toggle:hover, .city-browser:hover { background: #f0f5e9; }
 .map-search { position: absolute; top: 46px; right: 0; width: min(315px, calc(100vw - 34px)); padding: 9px; border-radius: 5px; border: 1px solid var(--line); background: #f8eed4; box-shadow: 0 12px 36px #4f42283d; }
 .map-search input { width: 100%; min-height: 38px; padding: 6px 9px; border-radius: 3px; border: 1px solid var(--line); color: var(--ink); background: #fff7e5; }
 .map-search input::placeholder { color: var(--muted); }
@@ -110,7 +117,7 @@ h1, h2, h3, p { margin: 0; }
 .search-results .search-locate { place-items: center; color: var(--brick); }
 .search-results .search-manual { display: flex; align-items: center; gap: 6px; color: var(--brick); }
 .map-controls { position: absolute; z-index: 5; right: var(--edge); bottom: 53px; width: 41px; display: grid; }
-.map-controls button { width: 41px; height: 39px; border-radius: 0; padding: 0; }
+.map-controls button { width: 46px; min-height: 46px; border-radius: 0; padding: 0; }
 .map-controls button + button { border-top: 0; }
 .map-controls button:first-child { border-radius: 5px 5px 0 0; }
 .map-controls button:last-child { border-radius: 0 0 5px 5px; }
@@ -118,13 +125,14 @@ h1, h2, h3, p { margin: 0; }
 .map-controls #artwork-view[aria-pressed="true"] { color: #fff6df; background: #315e55; }
 .map-controls button:focus-visible { outline-offset: -4px; z-index: 1; }
 .map-controls button:disabled { opacity: .55; cursor: default; background: #faf9ece9; }
-.is-focused .map-tools, .is-focused .map-controls { right: calc(var(--edge) + min(404px, 38vw) + 15px); }
+.is-focused .map-discovery, .is-focused .map-controls { right: calc(var(--edge) + min(404px, 38vw) + 15px); }
+.map-feedback { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 .map-caption { position: absolute; z-index: 5; bottom: 9px; right: var(--edge); display: flex; gap: 9px; padding: 1px 5px; color: #3d5149; background: #f7f8ebaf; font-size: 10px; border-radius: 3px; }
 .map-caption a:hover { text-decoration: underline; text-underline-offset: 3px; }
 .pick-banner { position: absolute; z-index: 9; top: 89px; left: 50%; translate: -50%; width: max-content; max-width: calc(100% - 24px); display: flex; gap: 10px; align-items: center; padding: 8px 13px; border-radius: 5px; background: var(--surface); border: 1px solid var(--line); font-size: 12px; }
 .pick-banner button { color: var(--brick); }
 
-.atlas-index { position: absolute; z-index: 8; left: var(--edge); bottom: 52px; display: flex; align-items: center; gap: 13px; }
+.atlas-index { position: absolute; z-index: 8; left: var(--edge); bottom: 52px; display: flex; align-items: center; gap: 13px; padding: 8px; border: 1px solid #667e6b42; border-radius: 6px; background: #f6f2e5e8; box-shadow: 0 5px 18px #2b413016; backdrop-filter: blur(10px); }
 .atlas-index .stats-divider { margin: 0 4px; }
 .atlas-stats { font-size: 12px; color: var(--ink); white-space: nowrap; padding: 3px 8px; border-radius: 3px; background: #f3e7caa1; }
 .atlas-stats span:not(.stats-divider) { color: var(--brick); font-variant-numeric: tabular-nums; font-weight: 650; }
@@ -238,41 +246,59 @@ h1, h2, h3, p { margin: 0; }
 @media (max-width: 770px) {
   :root { --edge: 15px; }
   .atlas-layout { min-height: 475px; }
-  .header-inner { min-height: 63px; gap: 8px; }
+  .header-inner { margin-top: 8px; min-height: 58px; padding-inline: 10px; gap: 8px; }
   .atlas-brand { gap: 6px; }
   .atlas-brand strong { font-size: 14px; letter-spacing: .08em; }
   .brand-seal { width: 25px; height: 26px; font-size: 16px; outline-offset: -3px; }
   .page-nav { gap: 12px; }
   .page-nav a { font-size: 12px; letter-spacing: 0; }
   .header-action { min-height: 33px; padding: 6px 8px; font-size: 11px; }
-  .atlas-intro { top: 88px; gap: 9px; }
+  .atlas-intro { top: 78px; gap: 9px; }
   .atlas-intro h1 { font-size: clamp(33px, 9vw, 54px); }
   .atlas-intro .intro-text { margin-top: 13px; padding-inline-start: 10px; font-size: 11px; }
-  .map-stage::after { background: linear-gradient(180deg, #f9f9efde, #f7f8ee49 77px, transparent 133px, transparent 86%, #f3f6eab0 100%); }
-  .map-tools, .is-focused .map-tools { right: var(--edge); top: 73px; }
-  .map-search-button { width: 37px; padding-inline: 0; }
-  .map-search-button span { display: none; }
-  .map-search-button .icon { width: 17px; height: 17px; }
-  .map-controls, .is-focused .map-controls { right: var(--edge); bottom: 45px; width: 37px; }
-  .map-controls button { width: 37px; height: 35px; }
-  .map-caption { right: var(--edge); }
-  .atlas-index { bottom: 43px; gap: 8px; }
-  .atlas-index-toggle { min-height: 35px; padding: 5px 8px; }
+  .map-stage::after { background: linear-gradient(180deg, #f9f9efde, #f7f8ee49 65px, transparent 118px, transparent 88%, #f3f6eab0 100%); }
+  .map-discovery, .is-focused .map-discovery { top: 72px; right: var(--edge); gap: 5px; }
+  .map-discovery .map-scope { left: auto; transform: none; }
+  .map-scope button { min-width: 48px; min-height: 44px; padding-inline: 9px; }
+  .map-search-button { min-width: 44px; min-height: 44px; padding-inline: 7px; }
+  .map-search-button span { display: inline; }
+  .map-search-button .icon { width: 16px; height: 16px; }
+  .city-browser { min-height: 44px; padding-inline: 8px; }
+  .map-search { top: 49px; }
+  .map-controls, .is-focused .map-controls { right: var(--edge); bottom: calc(72px + env(safe-area-inset-bottom)); width: 44px; }
+  .map-controls button { width: 44px; min-height: 44px; }
+  .map-caption { right: var(--edge); bottom: calc(8px + env(safe-area-inset-bottom)); }
+  .atlas-index { left: var(--edge); bottom: calc(41px + env(safe-area-inset-bottom)); gap: 6px; padding: 5px; }
+  .atlas-index-toggle { min-width: 44px; min-height: 44px; padding: 5px 8px; }
   .atlas-stats { font-size: 10px; }
-  .pick-banner { top: 72px; }
+  .pick-banner { top: 70px; }
   .is-focused .atlas-index { visibility: hidden; }
-  .is-focused .map-controls { top: 120px; bottom: auto; }
-  .place-detail { inset: auto auto 23px 10px; width: min(318px, calc(100% - 20px)); max-height: min(57svh, 500px); }
+  .is-focused .map-controls { top: auto; bottom: calc(72px + env(safe-area-inset-bottom)); }
+  .place-detail { inset: auto auto calc(92px + env(safe-area-inset-bottom)) var(--edge); width: min(318px, calc(100% - 30px)); max-height: min(52svh, 450px); }
   .detail-photo { height: clamp(110px, 31vw, 182px); }
   .detail-story { font-size: 12px; }
   .journals-view { padding-block: 105px 42px; }
   .journal-grid { grid-template-columns: repeat(2, minmax(0,1fr)); gap: 10px; }
 }
+@media (max-width: 639px) {
+  .atlas-intro { top: 69px; left: var(--edge); gap: 6px; }
+  .atlas-intro h1 { font-size: 30px; }
+  .atlas-intro .intro-text { margin-top: 6px; padding-inline-start: 6px; font-size: 10px; }
+  .intro-text span { display: block; }
+  .intro-text span + span { margin-top: 4px; }
+}
 @media (max-width: 420px) {
   .header-inner { grid-template-columns: auto 1fr auto; }
-  .page-nav { justify-content: center; gap: 9px; }
-  .page-nav a { font-size: 11px; }
-  .header-action { gap: 3px; }
+  .atlas-brand strong { font-size: 13px; }
+  .page-nav { justify-content: center; gap: 7px; }
+  .page-nav a { font-size: 10px; }
+  .header-action { min-height: 40px; padding-inline: 7px; gap: 3px; font-size: 10px; }
+  .header-action .icon { width: 15px; }
+  .map-discovery, .is-focused .map-discovery { top: 70px; }
+  .map-search-button { gap: 5px; padding-inline: 7px; font-size: 11px; }
+  .city-browser { gap: 3px; padding-inline: 6px; font-size: 11px; }
+  .atlas-index { right: auto; }
+  .atlas-stats { padding-inline: 4px; }
   .atlas-dialog { padding: 14px; }
 }
 @media (prefers-reduced-motion: reduce) {

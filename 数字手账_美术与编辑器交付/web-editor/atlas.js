@@ -515,13 +515,19 @@
     const resultsList = element('div');
     const status = element('p', '', '正在查找地点…');
     status.setAttribute('role', 'status');
-    choices.append(resultsList, status, action('在地图上手动选点', 'search-manual', 'pin', () => startPicking()));
+    const retry = action('重试在线搜索', 'search-retry', null, () => {
+      renderSearch();
+      $('place-query').focus();
+    });
+    retry.hidden = true;
+    choices.append(resultsList, status, retry, action('在地图上手动选点', 'search-manual', 'pin', () => startPicking()));
     const service = window.TravelAtlasPlaceSearch;
     const useAMap = Boolean(window.TravelAMapPlaces) && location.protocol !== 'file:'
       && document.querySelector('meta[name="atlas-amap-service"]')?.content !== 'off';
     const request = new AbortController();
     searchRequest = request;
-    const paint = (results, pending) => {
+    const hasLocalResults = () => hits.length > 0 || cities.length > 0 || resultsList.childElementCount > 0;
+    const paint = (results, { pending = 0, failures = 0, completed = 0, localFailed = false } = {}) => {
       if (revision !== searchRevision) return;
       if (!resultsList.contains(document.activeElement)) {
         resultsList.replaceChildren();
@@ -537,35 +543,74 @@
           resultsList.append(row);
         }
       }
-      status.hidden = !pending && Boolean(hits.length || cities.length || results.length);
-      status.textContent = pending ? '正在查找更多地点…' : '暂无匹配地点，可补充省市或在地图上选点。';
+      const found = hasLocalResults() || results.length > 0;
+      retry.hidden = pending > 0 || failures === 0;
+      if (pending) {
+        status.textContent = found ? '已显示部分结果，正在查找更多地点…' : '正在查找在线地点…';
+        status.hidden = false;
+      } else if (failures) {
+        status.textContent = found
+          ? '部分在线来源暂时不可用，已显示可用结果。'
+          : '在线搜索暂时不可用，可重试，或在地图上手动选点。';
+        status.hidden = false;
+      } else if (found) {
+        status.hidden = true;
+      } else if (localFailed) {
+        status.textContent = '地点索引暂时不可用，可重试在线搜索，或在地图上手动选点。';
+        status.hidden = false;
+      } else if (completed) {
+        status.textContent = '未找到匹配地点，可补充省市，或在地图上手动选点。';
+        status.hidden = false;
+      } else {
+        status.textContent = [...query].length < 2 ? '请输入至少两个字符，或在地图上手动选点。' : '暂无匹配地点，可在地图上手动选点。';
+        status.hidden = false;
+      }
       map.invalidate();
     };
     searchTimer = setTimeout(async () => {
       if ([...query].length < 2) {
-        status.hidden = Boolean(hits.length || cities.length);
-        status.textContent = '请输入至少两个字符。';
+        paint([], { completed: 1 });
         return;
       }
-      const amap = useAMap ? window.TravelAMapPlaces.search(query).catch(() => []) : Promise.resolve([]);
-      const local = await service.local(query);
+      const amapTask = useAMap
+        ? Promise.resolve().then(() => window.TravelAMapPlaces.search(query)).then(results => ({ results, failed: false }), () => ({ results: [], failed: true }))
+        : null;
+      let local = [];
+      let localFailed = false;
+      try {
+        local = await service.local(query);
+      } catch {
+        localFailed = true;
+      }
       if (revision !== searchRevision) return;
       const indexed = service.rank(query, local);
       const exactCity = cities.some(city => city.name === cityName);
       const exactLocal = exactCity || service.exact(query, indexed);
-      paint(indexed, useAMap || !exactLocal);
-      const open = !exactLocal ? service.open(query, request.signal).catch(() => []) : null;
-      let awaitingAMap = useAMap;
-      if (open) open.then(additions => {
-        if (awaitingAMap && additions.length) paint(service.rank(query, [...local, ...additions]), true);
-      });
-      const provider = await amap;
-      if (revision !== searchRevision) return;
-      awaitingAMap = false;
-      let openPlaces = [];
-      if (service.exact(query, provider)) request.abort();
-      else if (open) openPlaces = await open;
-      paint(service.rank(query, [...local, ...provider, ...openPlaces]), false);
+      const remoteTasks = [];
+      if (amapTask) remoteTasks.push(amapTask);
+      if (!exactLocal) {
+        remoteTasks.push(service.open(query, request.signal)
+          .then(results => ({ results, failed: false }), () => ({ results: [], failed: true })));
+      }
+      let merged = [...indexed];
+      let pending = remoteTasks.length;
+      let failures = 0;
+      let completed = 0;
+      paint(merged, { pending, failures, completed, localFailed });
+      if (!remoteTasks.length) {
+        paint(merged, { failures: 0, completed: 1, localFailed });
+        return;
+      }
+      for (const task of remoteTasks) {
+        task.then(result => {
+          if (revision !== searchRevision || request.signal.aborted) return;
+          pending--;
+          completed++;
+          if (result.failed) failures++;
+          else merged = service.rank(query, [...merged, ...(result.results || [])]);
+          paint(merged, { pending, failures, completed, localFailed });
+        });
+      }
     }, 280);
     map.invalidate();
   }
@@ -939,7 +984,8 @@
       }
     });
     document.addEventListener('click', event => {
-      if (!event.target.closest('.map-tools')) closeSearch();
+      // Retry rebuilds its button before this click reaches document.
+      if (!event.composedPath().includes($('place-search')) && !event.target.closest('.map-tools')) closeSearch();
       if (!event.target.closest('.atlas-index')) toggleTrips(false);
     });
     document.querySelectorAll('[data-close]').forEach(button => {

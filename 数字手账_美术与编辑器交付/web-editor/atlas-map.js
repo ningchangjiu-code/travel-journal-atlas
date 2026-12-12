@@ -360,6 +360,18 @@
       this.pinLayer = document.createElement('div');
       this.pinLayer.className = 'travel-map__pins';
       this.container.append(this.baseCanvas, artNode, this.geographyCanvas, this.canvas, this.pinLayer);
+      this.container.addEventListener('focusin', event => {
+        if (event.target.matches('.travel-map__pin')) this.announceMapState(`${event.target.getAttribute('aria-label')}，足迹点。按回车打开地点回忆。`);
+      });
+      this.cityBrowser = document.getElementById('map-cities');
+      this.mapFeedback = document.getElementById('map-feedback');
+      this.cityBrowser?.addEventListener('change', () => {
+        const city = this.chinaCities.find(item => item.name === this.cityBrowser.value);
+        if (!city) return;
+        this.callbacks.onCity?.(city);
+        this.announceMapState(`正在查看${city.name}。`);
+        this.cityBrowser.value = '';
+      });
       if (window.TravelAtlasStreetTiles && /^https?:$/.test(location.protocol)) {
         this.streetTiles = new window.TravelAtlasStreetTiles(container, () => this.invalidateBase());
       }
@@ -370,6 +382,12 @@
       this.bindInput();
 
       this.loadRegion('china');
+    }
+
+    announceMapState(message) {
+      if (!this.mapFeedback || this.mapFeedback.textContent === message) return;
+      this.mapFeedback.textContent = '';
+      requestAnimationFrame(() => { this.mapFeedback.textContent = message; });
     }
 
     loadRelief(filename, key) {
@@ -467,6 +485,8 @@
       if (mode !== this.container.dataset.mode) {
         this.container.dataset.mode = mode;
         this.callbacks.onMode?.(mode);
+        const description = mode === 'exploration' ? (source === 'street' ? '街道地图' : '在线地图') : mode === 'world' ? '世界手绘地图' : '中国手绘地图';
+        this.announceMapState(`已切换至${description}。`);
       }
     }
 
@@ -479,7 +499,7 @@
       const mobile = this.width < 640;
       const marginLeft = mobile ? 16 : Math.min(166, this.width * .116);
       const marginRight = mobile ? 16 : Math.min(74, this.width * .055);
-      const marginTop = mobile ? 125 : 102;
+      const marginTop = mobile ? 94 : 102;
       const marginBottom = 58;
       const stretch = this.chinaStretch();
       const ratio = Math.min((this.width - marginLeft - marginRight) / (east - west),
@@ -1217,7 +1237,7 @@
     labelAvoidance() {
       const frame = this.container.getBoundingClientRect();
       const occupied = [{ left: 0, top: 0, right: this.width, bottom: this.width < 770 ? 61 : 74 }];
-      const panels = document.querySelectorAll('.map-scope, .map-tools, .map-search:not([hidden]), .map-controls, .atlas-intro, .atlas-index, .atlas-trips:not([hidden]), .pick-banner:not([hidden]), .place-detail:not([hidden])');
+      const panels = document.querySelectorAll('.map-discovery, .map-scope, .map-tools, .map-search:not([hidden]), .map-controls, .atlas-intro, .atlas-index, .atlas-trips:not([hidden]), .pick-banner:not([hidden]), .place-detail:not([hidden])');
       for (const panel of panels) {
         if (getComputedStyle(panel).visibility === 'hidden') continue;
         const bounds = panel.getBoundingClientRect();
@@ -1241,8 +1261,24 @@
           || city.rank === 1 && zoom >= 1.26 || city.rank === 2 && zoom >= 1.55 || zoom >= 2.25)
         .filter(city => !selected?.cityTarget || city.name !== selected.name)
         .map(city => ({ ...city, ...project(city) })).filter(view);
-      if (!cities.length) return;
       this.cityHits = cities;
+      if (this.cityBrowser) {
+        this.cityBrowser.closest('.city-browser').hidden = cities.length === 0 || this.roadOpacity >= EXPLORATION.showPreciseAt;
+        const signature = cities.map(city => city.name).join('|');
+        if (signature !== this.cityBrowser.dataset.citySignature) {
+          const value = this.cityBrowser.value;
+          const placeholder = this.cityBrowser.options[0];
+          this.cityBrowser.replaceChildren(placeholder, ...cities.map(city => {
+            const option = document.createElement('option');
+            option.value = city.name;
+            option.textContent = city.name;
+            return option;
+          }));
+          this.cityBrowser.value = value;
+          this.cityBrowser.dataset.citySignature = signature;
+        }
+      }
+      if (!cities.length) return;
 
       ctx.save();
       ctx.textAlign = 'center';
@@ -1513,7 +1549,9 @@
         pin.cluster = null;
         pin.classList.toggle('is-aggregate', Boolean(location.count));
         pin.firstElementChild.textContent = location.count || '';
-        pin.setAttribute('aria-label', location.name);
+        pin.setAttribute('aria-label', location.count
+          ? `${location.name}，${location.count} 处足迹，聚合点，按回车查看附近足迹`
+          : `${location.name}${location.preview ? '，城市预览' : '，足迹'}${location.id === this.selectedId ? '，已选中' : ''}，按回车打开地点回忆`);
         if (!location.preview && Boolean(location.regionOnly) !== art || this.scope === 'china' && !location.china && !location.cityTarget) {
           pin.hidden = true;
           continue;
@@ -1529,7 +1567,7 @@
             neighbor.pin.cluster.push(location.id);
             neighbor.pin.firstElementChild.textContent = neighbor.pin.cluster.length;
             neighbor.pin.classList.add('is-aggregate');
-            neighbor.pin.setAttribute('aria-label', neighbor.pin.cluster.length + ' 处相邻足迹');
+            neighbor.pin.setAttribute('aria-label', `${neighbor.pin.cluster.length} 处相邻足迹，聚合点，按回车查看附近足迹`);
             pin.hidden = true;
             continue;
           }

@@ -45,21 +45,31 @@ function AtlasShell() {
         <div className="atlas-layout">
           <div className="map-workspace" id="map-workspace" aria-label="地图与地点回忆">
             <div className="map-stage">
-              <div id="world-map" className="world-map"/>
-              <div className="map-scope" role="group" aria-label="地图范围">
-                <button type="button" data-map-scope="china" aria-pressed="true">中国</button>
-                <button type="button" data-map-scope="world" aria-pressed="false" hidden>世界</button>
+              <div id="world-map" className="world-map" aria-describedby="map-keys"/>
+              <p className="visually-hidden" id="map-keys">方向键移动，加减键缩放，Home 键返回全览。按回车选择中心位置，或使用地图工具中的城市列表。</p>
+              <div className="map-discovery" role="group" aria-label="探索地点">
+                <div className="map-scope" role="group" aria-label="地图范围">
+                  <button type="button" data-map-scope="china" aria-pressed="true">中国</button>
+                  <button type="button" data-map-scope="world" aria-pressed="false" hidden>世界</button>
+                </div>
+                <label className="city-browser" hidden>
+                  <Icon name="map"/><span>看城市</span><Icon name="chevron"/>
+                  <select id="map-cities" aria-label="探索当前地图上的城市" defaultValue="">
+                    <option disabled value="">选择城市</option>
+                  </select>
+                </label>
+                <div className="map-tools">
+                  <button type="button" className="map-search-button" id="search-open" aria-label="搜索地点" aria-expanded="false" aria-controls="place-search"><Icon name="search"/><span>搜索地点</span></button>
+                  <section id="place-search" className="map-search" aria-label="搜索地点与足迹" hidden>
+                    <label htmlFor="place-query" className="visually-hidden">搜索城市、村庄或景点</label>
+                    <input id="place-query" type="search" maxLength={100} placeholder="搜索城市、村庄或景点" autoComplete="off"/>
+                    <div className="search-results" id="search-results"/>
+                  </section>
+                </div>
               </div>
-              <div className="map-tools">
-                <button type="button" className="map-search-button" id="search-open" aria-label="搜索地点" aria-expanded="false" aria-controls="place-search"><Icon name="search"/><span>搜索地点</span></button>
-                <section id="place-search" className="map-search" aria-label="搜索地点与足迹" hidden>
-                  <label htmlFor="place-query" className="visually-hidden">搜索城市、村庄或景点</label>
-                  <input id="place-query" type="search" maxLength={100} placeholder="搜索城市、村庄或景点" autoComplete="off"/>
-                  <div className="search-results" id="search-results"/>
-                </section>
-              </div>
+              <span id="map-feedback" className="map-feedback" role="status" aria-live="polite" aria-atomic="true"/>
               <div className="pick-banner" id="pick-banner" hidden><span>在地图上选择一个位置</span><button type="button" id="cancel-pick" className="quiet-button">取消</button></div>
-              <div className="map-controls" aria-label="地图控制">
+              <div className="map-controls" role="group" aria-label="地图控制">
                 <button type="button" id="zoom-in" title="放大地图" aria-label="放大地图"><Icon name="plus"/></button>
                 <button type="button" id="zoom-out" title="缩小地图" aria-label="缩小地图"><Icon name="minus"/></button>
                 <button type="button" id="reset-map" title="回到地图全览" aria-label="回到地图全览"><Icon name="reset"/></button>
@@ -80,7 +90,7 @@ function AtlasShell() {
           </div>
           <section className="atlas-intro" aria-labelledby="atlas-title">
             <h1 id="atlas-title">行旅山河</h1>
-            <p className="intro-text">点击光点，抵达回忆</p>
+            <p className="intro-text"><span>点城市探索</span><span>点足迹回忆</span></p>
           </section>
           <div className="atlas-index">
             <button className="atlas-index-toggle" type="button" id="toggle-trips" aria-controls="trip-drawer" aria-expanded="false"><Icon name="route"/><span>旅行路线</span></button>
